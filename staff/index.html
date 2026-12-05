@@ -3493,7 +3493,7 @@ function loadPdfJs(){
 }
 function embedView(u){
   return '<div class="pad" style="padding-bottom:12px"><h1 style="font-size:28px">'+esc(u.t)+'</h1><div class="muted" style="font-size:15px;margin-top:4px">Read it here, or open it in a new tab for a bigger view.</div></div>'
-   +'<div class="rdbar" role="toolbar" aria-label="Study guide tools"><div class="rdgrp rdact"><a class="btn out sm" href="'+esc(u.ref)+'" target="_blank" rel="noopener">Open in new tab</a></div></div>'
+   +'<div class="rdbar" role="toolbar" aria-label="Study guide tools"><div class="rdgrp rdact"><a class="btn out sm" href="'+esc(u.ref)+'" target="_blank" rel="noopener">Open in new tab</a>'+(u.set&&u.set.slides?'<a class="btn out sm" href="'+esc(u.set.slides)+'" download>⬇ Download Slides</a>':'')+'</div></div>'
    +'<iframe title="'+esc(u.t)+'" src="'+esc(u.ref)+'" allow="fullscreen" allowfullscreen sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms" style="display:block;width:100%;height:calc(100vh - 230px);min-height:560px;border:0;background:#ffffff"></iframe>'
    +'<div class="note" style="margin:16px 24px 24px">When you have finished reading, select Complete unit.</div>';
 }
