@@ -902,7 +902,7 @@ function withDownload(url,name){return url+(url.indexOf("?")>=0?"&":"?")+"downlo
 
 /* ---------- Content (loaded after sign-in; the database sends only what this student may open) ---------- */
 var PDUID=null;
-var U={},C={},PATHOF={},SEQ=[],PLAN=[],ITEMS=[],ADDED={},FILES=[];
+var U={},C={},PATHOF={},SEQ=[],PLAN=[],ITEMS=[],ADDED={},FILES=[],RECS=[];
 var KIND={slides:"Slides",lesson:"Lesson",guide:"Study Guide",video:"Video Overview",flash:"Flashcards",podcast:"Podcast Review",quiz:"Quiz",exam:"Exam",html:"Interactive"};
 var DOMAINS={"1":"Project Management Fundamentals and Core Concepts (36%)","2":"Predictive, Plan-Based Methodologies (17%)","3":"Agile Frameworks/Methodologies (20%)","4":"Business Analysis Frameworks (27%)"};
 function unitDesc(o){
@@ -981,13 +981,14 @@ function loadContentFor(bid){
     rest("unit_skips?select=unit_id"),
     rest("unit_state?select=unit_id,state"),
     rest("attempts?select=unit_id,passed&finished_at=not.is.null"),
-    rest("files?select=id,name,size_label,storage_path&order=sort_order.asc"+bq)
+    rest("files?select=id,name,size_label,storage_path&order=sort_order.asc"+bq),
+    rest("student_records?select=id,class_code,course_type,title,hours,issued_on,storage_path,file_name&user_id=eq."+SESS.uid+"&order=issued_on.desc").catch(function(){return [];})
   ]).then(function(r){
     /* keep only the rows that belong to this program's courses */
     var ok={};(r[0]||[]).forEach(function(c){ok[c.id]=1;});
     r[1]=(r[1]||[]).filter(function(x){return ok[x.path_id]||ok[x.course_id];});
     r[2]=(r[2]||[]).filter(function(x){return ok[x.course_id];});
-    buildContent(r);FILES=r[7]||[];
+    buildContent(r);FILES=r[7]||[];RECS=r[8]||[];
   });
 }
 /* small notes about where a student was (flashcards seen, PDF page), saved a moment after they change */
@@ -2596,7 +2597,7 @@ function pduMeta(c){return "PDU course"+(c.pdus?" · "+pduNum(c.pdus)+" PDUs":""
 function pduEmpty(){return BRANCH==="pdu"?'<div class="muted">You don’t have any PDU courses yet. Open the Catalog to request one.</div>':'<div class="muted">You aren’t enrolled in any courses yet. Please contact PSIPM.</div>';}
 function pduHelpLink(){return '<a class="it help" href="mailto:info@psipm.com?subject=PDU%20courses">'+ic(IC.help)+'<span style="flex:1;text-align:left">Contact PSIPM</span></a>';}
 function pduHasAny(){for(var k in C){if(C[k].pdu)return true;}return false;}
-function certNav(it){return (BRANCH==="pdu"||BRANCH==="intro"||pduHasAny())?it("certs","Certificates",IC.party):"";}
+function certNav(it){return (BRANCH==="pdu"||BRANCH==="intro"||pduHasAny()||RECS.length)?it("certs","Certificates",IC.party):"";}
 function pduLoad(force){
   if(PD.loading||(PD.cat&&!force))return;
   PD.loading=true;PD.catErr="";
@@ -2662,7 +2663,23 @@ function pduModal(){
 }
 
 /* ---------- Certificates ---------- */
+/* certificates sent from the PSI PM Hub once a class requirement is met */
+function recSection(){
+  if(!RECS.length)return "";
+  return '<h2 style="font-size:20px;margin:6px 0 10px">From your classes</h2><div class="pdlist" style="margin-bottom:18px">'+RECS.map(function(r,i){
+    var d=r.issued_on?new Date(String(r.issued_on).slice(0,10)+"T12:00:00").toLocaleDateString("en-US",{month:"long",year:"numeric"}):"";
+    return '<div class="card pad pdrow"><div class="thumb ih-thumb" aria-hidden="true">'+ic(IC.party,30)+'</div><div style="flex:1;min-width:200px"><div style="font-weight:700;font-size:18px">'+esc(r.title)+'</div>'
+      +'<div class="muted" style="font-size:14px">'+esc(r.class_code)+(d?' · '+esc(d):'')+(r.hours?' · '+pduNum(r.hours)+' contact hours':'')+'</div></div>'
+      +'<div><button class="btn gold sm" data-a="recdl" data-v="'+i+'">Download</button></div></div>';
+  }).join("")+'</div>';
+}
 function certsScreen(){
+  var rh=recSection(), out=certsScreen0();
+  if(!rh)return out;
+  if(!pduCourses().length&&BRANCH!=="intro")return '<h1 style="font-size:30px">Certificates</h1>'+rh;
+  return out.replace("</h1>","</h1>"+rh);
+}
+function certsScreen0(){
   var l=pduCourses(), h='<h1 style="font-size:30px">Certificates</h1><div class="muted" style="margin-bottom:14px">Finish every required lesson in a PDU course to earn a certificate showing your PDUs. Practice exams and workbooks are optional.</div>';
   if(BRANCH==="intro"){h='<h1 style="font-size:30px">Certificates</h1>'+introCertRow();if(!l.length)return h;h+='<div class="muted" style="margin-bottom:14px">PDU courses: finish every required lesson to earn a certificate showing your PDUs.</div>';}
   if(!l.length)return h+'<div class="card pad">'+(BRANCH==="pdu"?'You don’t have a PDU course yet. Open the Catalog to request one.':'You don’t have a PDU course yet.')+'</div>';
@@ -3437,8 +3454,8 @@ function introHome(){
       :'<p class="muted">The forms and templates from class will show here.</p>')+'</div>';
   var c3='<div class="card pad ih-card'+(introAtt()?' ih-ok':'')+'"><div class="ih-ic">'+ic(introAtt()?IC.party:IC.lock,26)+'</div><h2>Certificate of completion</h2>'+introCertBody()+'</div>';
   /* keep learning: two PDU courses from the catalog (Work Breakdown Structure and Network Diagram first), then CAPM and PMP */
-  var cat=PD.cat||[], pd=cat.filter(function(c){return /work breakdown|network/i.test(c.title||"");}).slice(0,2);
-  cat.forEach(function(c){if(pd.length<2&&pd.indexOf(c)<0)pd.push(c);});
+  var cat=PD.cat||[], pd=cat.filter(function(c){return /work breakdown|network/i.test(c.title||"");});
+  cat.forEach(function(c){if(pd.indexOf(c)<0)pd.push(c);});
   function up(t,s){return '<a class="card pad ih-up" href="mailto:info@psipm.com?subject='+encodeURIComponent(t+" (Intro to PM student)")+'"><span class="cmeta">Next step</span><b>'+esc(t)+'</b><span class="muted">'+esc(s)+'</span><span class="ih-more">Learn more ›</span></a>';}
   var keep='<section class="ih-keep" aria-labelledby="ihk"><div class="ih-kh"><h2 id="ihk">Keep learning</h2><button class="as-link" data-a="nav" data-v="catalog">Browse full catalog ›</button></div><div class="ih-kgrid">'
     +pd.map(pduCard).join("")
@@ -4666,6 +4683,7 @@ document.addEventListener("click",function(e){
     case "sheet": S.sheet=true;render();break;
     case "sheetclose": S.sheet=false;render();break;
     case "gofiles": go("files");break;
+    case "recdl": var rr=RECS[parseInt(v,10)];if(rr){signed("course-files",rr.storage_path).then(function(url){var a=document.createElement("a");a.href=withDownload(url,rr.file_name||"certificate.pdf");a.rel="noopener";document.body.appendChild(a);a.click();a.remove();}).catch(function(e){toast("Couldn’t open that certificate. "+e.message);});}break;
     case "ihdl": var wbu=U[v];if(wbu)downloadGuide(wbu);break;
     case "iamark": introSetAtt(v,true);break;
     case "iaundo": if(confirm("Remove this student’s Intro to PM attendance? Their certificate locks again."))introSetAtt(v,false);break;
