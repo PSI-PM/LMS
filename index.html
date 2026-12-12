@@ -170,6 +170,9 @@ function doLogin(id,pw){
   });
 }
 function retGet(){try{var r=localStorage.getItem("psipm_return");return r?JSON.parse(r):null;}catch(e){return null;}}
+function retSelf(){var r=retGet();return !!(r&&(r.self===true||(r.self===undefined&&r.name&&r.name===nameOf())));}
+/* a staff member's own student account: make sure it is in every program (the database checks it really is one) */
+function staffProgs(){if(!retSelf())return Promise.resolve();return fetch(SB_URL+"/rest/v1/rpc/staff_student_programs",{method:"POST",headers:{"apikey":SB_KEY,"Authorization":"Bearer "+SESS.access_token,"Content-Type":"application/json"},body:"{}"}).then(function(){},function(){});}
 function swBack(){var r=retGet();if(!r||!r.sess)return;try{localStorage.setItem(SKEY,JSON.stringify(r.sess));localStorage.removeItem("psipm_return");}catch(e){}SESS=r.sess;try{location.assign("staff/");}catch(e){}}
 function signOut(){
   if(SESS&&!retGet()){var tok=SESS.access_token;fetch(SB_URL+"/auth/v1/logout",{method:"POST",headers:{"apikey":SB_KEY,"Authorization":"Bearer "+tok}}).catch(function(){});}
@@ -252,11 +255,12 @@ function route(){
     /* instructors and admins belong to no program: straight to the staff dashboard (the Program filter is there) */
     if(staff){st.screen="going";render();location.replace("staff/");return;}
     /* students: the programs they are enrolled in */
-    var q=rest("enrollments?select=branches(slug,name,subtitle,kind)&user_id=eq."+encodeURIComponent(uid));
+    var q=staffProgs().then(function(){return rest("enrollments?select=branches(slug,name,subtitle,kind)&user_id=eq."+encodeURIComponent(uid));});
     return q.then(function(rs){
       var list=(rs||[]).map(function(x){return x.branches;}).filter(function(b){return b&&/^[a-z0-9-]+$/.test(b.slug||"");});
       list.sort(function(a,b){return String(a.name).localeCompare(String(b.name));});
-      var certs=list.filter(function(b){return b.slug!=="pdu";});if(certs.length)list=certs;   /* PDU courses live inside CAPM/PMP; the PDU page is only a home for people who bought PDU courses and have no program */
+      if(retSelf()){if(!list.some(function(b){return b.slug==="pdu";}))list.push({slug:"pdu",name:"PDU Courses",subtitle:"Courses that earn PDUs",kind:"pdu"});}   /* staff see every program */
+      else{var certs=list.filter(function(b){return b.slug!=="pdu";});if(certs.length)list=certs;}   /* PDU courses live inside CAPM/PMP; the PDU page is only a home for people who bought PDU courses and have no program */
       st.progs=list;
       if(!list.length){st.screen="none";render();return;}
       if(list.length===1){st.screen="going";render();location.replace(list[0].slug+"/");return;}   /* one program: straight in */
@@ -298,7 +302,7 @@ function noneView(){return '<div class="panel"><h1>No programs yet</h1><p>Your a
 function errorView(){return '<div class="panel"><h1>We couldn’t load your programs</h1><p>'+esc(st.err)+'</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="ghost" id="retry">Try again</button><button class="ghost" id="out">Log out</button></div></div>';}
 function programsView(){
   var cards=st.progs.map(function(b){
-    return '<a class="pc" href="'+esc(b.slug)+'/"><div class="pa">'+esc(b.name)+'</div><div class="pb"><b>'+esc(b.name)+(b.slug==="intro"?' Class':' Exam Prep')+'</b><span>'+esc(b.subtitle||"")+'</span><div class="go">Open</div></div></a>';
+    return '<a class="pc" href="'+esc(b.slug)+'/"><div class="pa">'+esc(b.name)+'</div><div class="pb"><b>'+esc(b.name)+(b.slug==="intro"?' Class':b.slug==="pdu"?'':' Exam Prep')+'</b><span>'+esc(b.subtitle||"")+'</span><div class="go">Open</div></div></a>';
   }).join("");
   return '<div class="programs"><h1>Your programs</h1><p class="s">Pick where you want to study today.</p><div class="pgrid">'+cards+'</div></div>';
 }

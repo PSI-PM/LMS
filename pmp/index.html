@@ -1014,6 +1014,8 @@ function initials(){var m=S.me||{},a=(m.first_name||m.username||"?").charAt(0),b
    returns to it with no password. Signing out clears it. */
 var RKEY="psipm_return";
 function retGet(){try{var r=localStorage.getItem(RKEY);return r?JSON.parse(r):null;}catch(e){return null;}}
+/* true when a staff member is in their own student account (not "Log in as" a student). Older switches carry no flag, so the name decides. */
+function retSelf(){var r=retGet();return !!(r&&(r.self===true||(r.self===undefined&&r.name&&r.name===fullName())));}
 function retLabel(){var r=retGet();return r&&r.role==="instructor"?"instructor":"admin";}
 function swParse(r){return r.json().catch(function(){return {};}).then(function(j){return {status:r.status,body:j||{}};});}
 function swSwitch(target,who){
@@ -1029,7 +1031,7 @@ function swSwitch(target,who){
       .then(swParse).then(function(v){
         var s=v.body;
         if(v.status!==200||!s.access_token)throw new ApiError("The switch could not be completed. Please try again.",v.status);
-        try{if(!ret)localStorage.setItem(RKEY,JSON.stringify({sess:mine,role:role,name:name}));}catch(e){}
+        try{if(!ret)localStorage.setItem(RKEY,JSON.stringify({sess:mine,role:role,name:name,self:target==="self"}));}catch(e){}
         saveSess({access_token:s.access_token,refresh_token:s.refresh_token,expires_at:s.expires_at||Math.floor(Date.now()/1000)+(s.expires_in||3600),uid:uidOf(s.access_token)});
         try{location.assign(r.body.role==="instructor"?"../staff/":"../");}catch(e){}
       });
@@ -1170,7 +1172,8 @@ function bootstrap(){
       /* the database already hides other programs; this just gives a clear message if this account is not enrolled here */
       return rest("enrollments?select=starts_on,branches(slug,name,sort_order,kind)&user_id=eq."+encodeURIComponent(SESS.uid)).then(function(rs){
         S.myProgs=(rs||[]).map(function(x){return x.branches;}).filter(function(b){return b&&/^[a-z0-9-]+$/.test(b.slug||"");}).sort(function(a,b){return ((a.sort_order||0)-(b.sort_order||0))||String(a.name).localeCompare(String(b.name));});
-        if(S.myProgs.some(function(b){return b.slug!=="pdu";}))S.myProgs=S.myProgs.filter(function(b){return b.slug!=="pdu";});
+        if(retSelf()){if(!S.myProgs.some(function(b){return b.slug==="pdu";}))S.myProgs.push({slug:"pdu",name:"PDU Courses",sort_order:9999});}   /* staff see every program */
+        else if(S.myProgs.some(function(b){return b.slug!=="pdu";}))S.myProgs=S.myProgs.filter(function(b){return b.slug!=="pdu";});
         var here=BRANCH==="pdu"||(rs||[]).some(function(x){return x.branches&&x.branches.slug===BRANCH;});
         if(!here){S.blocked="notenrolled";S.screen="blocked";S.scrollTop=true;render();return;}
         /* before the class start date the courses are closed (the database enforces it): show the countdown home instead */
@@ -2678,7 +2681,7 @@ function pduCertModal(){
    +'<h2 style="font-size:22px;margin:0 0 10px">Your certificate</h2>'
    +(m.err?'<div class="note imp" role="alert">'+esc(m.err)+'</div>':(m.url?'<img class="pdcertimg" alt="Certificate of completion for '+esc(m.name||"")+', number '+esc(m.num||"")+'" src="'+m.url+'">':'<div class="muted" role="status">Preparing your certificate…</div>'))
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">'+(m.url?'<a class="btn gold" download="'+esc(m.file||"certificate.png")+'" href="'+m.url+'">Download PNG</a><button class="btn out" data-a="pduprint">Print</button>':'')+'<button class="btn out" data-a="pduclose">Close</button></div>'
-   +(m.num?'<div class="muted" style="font-size:13px;margin-top:10px">Certificate number '+esc(m.num)+'. Keep it with your PMI® records.</div>':'')+'</div></div></div>';
+   +(m.num?'<div class="muted" style="font-size:13px;margin-top:10px">Certificate number '+esc(m.num)+'.'+(m.cid==="intro"?"":" Keep it with your PMI® records.")+'</div>':'')+'</div></div></div>';
 }
 function pduDrawCert(c,row){
   /* paints name, course, PDUs, number and date over the PSIPM certificate artwork (coordinates are for a 1080 x 720 sheet, drawn at 2x) */
@@ -3386,8 +3389,8 @@ function introHome(){
   function up(t,s){return '<a class="card pad ih-up" href="mailto:info@psipm.com?subject='+encodeURIComponent(t+" (Intro to PM student)")+'"><span class="cmeta">Next step</span><b>'+esc(t)+'</b><span class="muted">'+esc(s)+'</span><span class="ih-more">Learn more ›</span></a>';}
   var keep='<section class="ih-keep" aria-labelledby="ihk"><div class="ih-kh"><h2 id="ihk">Keep learning</h2><button class="as-link" data-a="nav" data-v="catalog">Browse full catalog ›</button></div><div class="ih-kgrid">'
     +pd.map(pduCard).join("")
-    +up("CAPM Exam Prep","Your "+introHours()+" contact hours count toward the 23 hours of project management education CAPM needs.")
-    +up("PMP Exam Prep","Your "+introHours()+" contact hours count toward the 35 hours of project management education PMP needs.")
+    +up("CAPM Exam Prep","Our instructor-led course for the Certified Associate in Project Management exam.")
+    +up("PMP Exam Prep","Our instructor-led course for the Project Management Professional exam.")
     +'</div></section>';
   return (IH.err?'<div class="note imp" role="alert">'+esc(IH.err)+'</div>':'')+hero+'<div class="ih-grid">'+c1+c2+c3+'</div>'+keep;
 }
