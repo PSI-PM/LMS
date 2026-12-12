@@ -3347,6 +3347,59 @@ function introLoad(force){
   rpc("intro_home").then(function(r){IH.d=(Array.isArray(r)?r[0]:r)||{};},function(e){IH.err=e.message||"Your class details couldn’t be loaded.";IH.d=IH.d||{};}).then(function(){IH.busy=false;if(S.screen==="home"||S.screen==="certs")render();});
 }
 function introCls(){return (IH.d&&IH.d["class"])||null;}
+
+/* ---------- Intro to PM: Templates & Forms are read from the storage folder course-files/intro-templates ----------
+   Upload files there (optionally inside sub-folders, which become headings) and they show up with no other setup. */
+var TPL={st:0,items:[],err:""};
+function tplName(n){var m=/^(.*?)(\.[A-Za-z0-9]{1,5})?$/.exec(n),b=(m[1]||n).replace(/[_]+/g," ").replace(/\s+/g," ").trim();return b+(m[2]||"");}
+function tplSize(b){b=+b||0;return b>=1048576?(b/1048576).toFixed(1)+" MB":(b>=1024?Math.max(1,Math.round(b/1024))+" KB":(b?b+" B":""));}
+function tplList(prefix){
+  return api("POST","/storage/v1/object/list/course-files",{prefix:prefix,limit:1000,offset:0,sortBy:{column:"name",order:"asc"}}).then(function(r){return Array.isArray(r)?r:[];});
+}
+function tplLoad(){
+  if(TPL.st)return;TPL.st=1;
+  tplList("intro-templates").then(function(top){
+    var jobs=[],out=[];
+    top.forEach(function(e){
+      if(!e.name||e.name.charAt(0)===".")return;
+      if(e.id===null||e.id===undefined){jobs.push(tplList("intro-templates/"+e.name).then(function(sub){sub.forEach(function(f){if(f.name&&f.name.charAt(0)!=="."&&f.id)out.push({g:e.name.replace(/_/g," "),n:f.name,p:"intro-templates/"+e.name+"/"+f.name,s:f.metadata&&f.metadata.size});});}));}
+      else out.push({g:"",n:e.name,p:"intro-templates/"+e.name,s:e.metadata&&e.metadata.size});
+    });
+    return Promise.all(jobs).then(function(){return out;});
+  }).then(function(out){
+    out.sort(function(a,b){return (a.g+"|"+a.n).toLowerCase()<(b.g+"|"+b.n).toLowerCase()?-1:1;});
+    TPL.items=out.map(function(o){return {id:"tpl:"+o.p,name:tplName(o.n),size_label:tplSize(o.s),storage_path:o.p,group:o.g};});
+    TPL.st=2;if(S.screen==="home"||S.screen==="files")render();
+  },function(e){TPL.st=2;TPL.err=e&&e.message||"";});
+}
+function tplSync(){
+  if(BRANCH!=="intro")return;
+  tplLoad();
+  TPL.items.forEach(function(t){if(!FILES.some(function(f){return f.storage_path===t.storage_path;}))FILES.push(t);});
+}
+document.addEventListener("input",function(e){
+  if(!e.target||e.target.id!=="tplq")return;
+  var q=e.target.value.trim().toLowerCase(),rows=document.querySelectorAll("tr[data-tn]"),any=false;
+  rows.forEach(function(r){var ok=!q||r.getAttribute("data-tn").indexOf(q)>=0;r.hidden=!ok;if(ok)any=true;});
+  document.querySelectorAll("tr[data-tg]").forEach(function(r){var g=r.getAttribute("data-tg"),vis=false;rows.forEach(function(x){if(x.getAttribute("data-g")===g&&!x.hidden)vis=true;});r.hidden=!vis;});
+  var n=document.getElementById("tplnone");if(n)n.hidden=any;
+});
+function filesIntro(){
+  tplSync();
+  var by=[],last="__";
+  FILES.forEach(function(f,i){by.push({f:f,i:i,g:f.group||""});});
+  by.sort(function(a,b){return a.g===b.g?0:(a.g===""?1:(b.g===""?-1:(a.g.toLowerCase()<b.g.toLowerCase()?-1:1)));});
+  var rows="",hasG=by.some(function(x){return x.g;});
+  by.forEach(function(x){
+    if(hasG&&x.g!==last){last=x.g;rows+='<tr data-tg="'+esc(x.g)+'"><td colspan="2" style="font-weight:800;background:var(--soft);padding:10px 12px">'+esc(x.g||"Other forms")+'</td></tr>';}
+    rows+='<tr data-g="'+esc(x.g)+'" data-tn="'+esc((x.f.name+" "+x.g).toLowerCase())+'"><td><button data-a="file" data-v="'+x.i+'" style="background:none;border:0;color:var(--ink);font-weight:700;text-align:left;padding:4px 0;min-height:44px;text-decoration:underline">'+esc(x.f.name)+'</button></td><td>'+esc(x.f.size_label||"")+'</td></tr>';
+  });
+  if(!rows)rows='<tr><td colspan="2" class="muted">'+(TPL.st<2?"Loading the forms…":"No forms yet.")+'</td></tr>';
+  return '<h1 style="font-size:32px">Templates &amp; Forms</h1><div class="muted">The forms and templates from class, ready to use on your own projects.</div>'
+    +(FILES.length>8?'<div class="field" style="max-width:380px;margin:14px 0 4px"><label for="tplq">Search the forms</label><input id="tplq" type="search" autocomplete="off" placeholder="For example: charter, risk, RACI"></div>':'')
+    +'<div class="card" style="overflow:auto;margin-top:12px"><table><thead><tr><th>Name</th><th>Size</th></tr></thead><tbody>'+rows+'<tr id="tplnone" hidden><td colspan="2" class="muted">No forms match that search.</td></tr></tbody></table></div>';
+}
+
 function introHours(){var k=introCls();return k&&k.hours?pduNum(k.hours):"7";}
 function introWorkbook(){
   var l=ITEMS.filter(function(id){return C[id]&&!C[id].pdu&&C[id].type==="course";});
@@ -3363,15 +3416,15 @@ function introRing(p){
   return '<div class="ih-ring" role="img" aria-label="'+p.d+' of '+p.n+' units done"><svg viewBox="0 0 80 80" width="96" height="96" aria-hidden="true"><circle cx="40" cy="40" r="'+r+'" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="8"/><circle cx="40" cy="40" r="'+r+'" fill="none" stroke="#2BB673" stroke-width="8" stroke-linecap="round" stroke-dasharray="'+cc.toFixed(1)+'" stroke-dashoffset="'+o.toFixed(1)+'" transform="rotate(-90 40 40)"/></svg><b>'+p.d+' of '+p.n+'</b><span>units done</span></div>';
 }
 function introHome(){
-  introLoad();if(!PD.cat)pduLoad();
+  introLoad();if(!PD.cat)pduLoad();tplSync();
   var k=introCls(), today=isoDay(midnight(new Date())), day=k&&k.starts_on?String(k.starts_on).slice(0,10):"";
-  var lab=day?(day>today?"CLASS DAY · ":day===today?"TODAY · ":"YOUR CLASS · ")+parseISO(day).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",year:"numeric"}).toUpperCase():"YOUR CLASS";
-  var sub=[k&&k.client?"Delivered for "+k.client:"",introHours()+" contact hours","Certificate of completion"].filter(Boolean).join(" · ");
+  var lab="YOUR PROGRAM";
+  var sub="Predictive · Agile · Hybrid · Certificate of completion";
   function kv(l,v){return v?'<div><span>'+l+'</span><b>'+esc(v)+'</b></div>':'';}
-  var facts=k?kv("When",k.time_text)+kv("Where",k.location)+kv("Instructor",k.instructor)+kv("Bring",k.bring):"";
+  var facts="";
   var p=introUnits();
-  var hero='<section class="ih-hero" aria-labelledby="ihh"><div class="ih-hl"><div class="ih-lab">'+esc(lab)+'</div><h1 id="ihh">'+esc((k&&k.title)||"Introduction to Project Management")+'</h1><p>'+esc(sub)+'</p>'
-    +(facts?'<div class="ih-facts">'+facts+'</div>':'<p class="ih-note">'+(IH.busy&&!IH.d?'Loading your class details…':'Your class details will show here once they’re set.')+'</p>')+'</div>'+(p.n?introRing(p):'')+'</section>';
+  var hero='<section class="ih-hero" aria-labelledby="ihh"><div class="ih-hl"><div class="ih-lab">'+esc(lab)+'</div><h1 id="ihh">'+"Introduction to Project Management"+'</h1><p>'+esc(sub)+'</p>'
+    +'</div>'+(p.n?introRing(p):'')+'</section>';
   /* the workbook course (tag "workbook" or a title with "Workbook"), the downloadable files, and the certificate */
   var wb=introWorkbook(), wu=wb?C[wb].units.filter(function(x){return !U[x].soon;}):[], wpdf=wu.filter(function(x){return U[x].src==="pdf";})[0];
   var c1='<div class="card pad ih-card"><div class="ih-ic">'+ic(IC.books,26)+'</div><h2>Student Workbook</h2>'
@@ -3389,21 +3442,19 @@ function introHome(){
   function up(t,s){return '<a class="card pad ih-up" href="mailto:info@psipm.com?subject='+encodeURIComponent(t+" (Intro to PM student)")+'"><span class="cmeta">Next step</span><b>'+esc(t)+'</b><span class="muted">'+esc(s)+'</span><span class="ih-more">Learn more ›</span></a>';}
   var keep='<section class="ih-keep" aria-labelledby="ihk"><div class="ih-kh"><h2 id="ihk">Keep learning</h2><button class="as-link" data-a="nav" data-v="catalog">Browse full catalog ›</button></div><div class="ih-kgrid">'
     +pd.map(pduCard).join("")
-    +up("CAPM Exam Prep","Our instructor-led course for the Certified Associate in Project Management exam.")
-    +up("PMP Exam Prep","Our instructor-led course for the Project Management Professional exam.")
     +'</div></section>';
   return (IH.err?'<div class="note imp" role="alert">'+esc(IH.err)+'</div>':'')+hero+'<div class="ih-grid">'+c1+c2+c3+'</div>'+keep;
 }
 function introAtt(){return !!(IH.d&&IH.d.attended_on);}
 function introCertBody(){
   var busy=PD.certBusy==="intro", num=IH.d&&IH.d.cert_number;
-  if(!introAtt())return '<p class="muted">Unlocks after class, once your instructor marks your attendance. It shows your '+introHours()+' contact hours.</p>';
-  return '<p class="muted">'+introHours()+' contact hours'+(num?' · Certificate '+esc(num):'')+'</p><div class="ih-btns"><button class="btn gold" data-a="pduintro"'+(busy?' disabled':'')+'>'+(busy?"Preparing…":"Get certificate")+'</button></div>';
+  if(!introAtt())return '<p class="muted">Unlocks after class, once your instructor marks your attendance.</p>';
+  return '<p class="muted">Certificate of completion'+(num?' · '+esc(num):'')+'</p><div class="ih-btns"><button class="btn gold" data-a="pduintro"'+(busy?' disabled':'')+'>'+(busy?"Preparing…":"Get certificate")+'</button></div>';
 }
 function introCertRow(){
   introLoad();
   var busy=PD.certBusy==="intro";
-  return '<div class="pdlist" style="margin-bottom:18px"><div class="card pad pdrow"><div class="thumb ih-thumb" aria-hidden="true">'+ic(IC.party,30)+'</div><div style="flex:1;min-width:200px"><div style="font-weight:700;font-size:18px">Introduction to Project Management</div><div class="muted" style="font-size:14px">'+introHours()+' contact hours · Certificate of completion</div></div>'
+  return '<div class="pdlist" style="margin-bottom:18px"><div class="card pad pdrow"><div class="thumb ih-thumb" aria-hidden="true">'+ic(IC.party,30)+'</div><div style="flex:1;min-width:200px"><div style="font-weight:700;font-size:18px">Introduction to Project Management</div><div class="muted" style="font-size:14px">Certificate of completion</div></div>'
     +(introAtt()?'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gold sm" data-a="pduintro"'+(busy?' disabled':'')+'>'+(busy?"Preparing…":"Get certificate")+'</button></div>':'<div class="muted" style="font-size:14px;max-width:260px">Unlocks once your instructor marks your attendance.</div>')+'</div></div>';
 }
 function introGetCert(){
@@ -4193,6 +4244,7 @@ function progressRows(){
   return ITEMS.map(function(id){return '<tr><td>'+esc(C[id].t)+'</td><td style="min-width:140px"><div class="track"><div class="bar" style="width:'+pctOf(id)+'%"></div></div></td><td>'+label(id)+'</td></tr>';}).join("")||'<tr><td colspan="3" class="muted">Nothing here yet.</td></tr>';
 }
 function files(){
+  if(BRANCH==="intro")return filesIntro();
   var rows=FILES.map(function(f,i){return '<tr><td><button data-a="file" data-v="'+i+'" style="background:none;border:0;color:var(--ink);font-weight:700;text-align:left;padding:4px 0;min-height:44px;text-decoration:underline">'+esc(f.name)+'</button></td><td>'+esc(f.size_label||"")+'</td></tr>';}).join("")||'<tr><td colspan="2" class="muted">No files yet.</td></tr>';
   return (BRANCH==="intro"?'<h1 style="font-size:32px">Templates &amp; Forms</h1><div class="muted">The forms and templates from class, ready to use on your own projects.</div>':'<h1 style="font-size:32px">My files</h1><div class="muted">Every downloadable file for your course, in one place. These are optional references; nothing here needs to be memorized.</div>')+'<div class="card" style="overflow:auto"><table><thead><tr><th>Name</th><th>Size</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
