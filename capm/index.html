@@ -4739,7 +4739,7 @@ document.addEventListener("click",function(e){
       if(!c.to||!c.subj||!c.body){toast("Add a recipient, a subject, and a message.");break;}
       S.sent.unshift({to:c.to,subj:c.subj,body:c.body+(c.file?"\n\n[Attachment: "+c.file+"]":""),date:"Today"});
       S.compose={to:"",subj:"",body:"",file:""};S.msgTab="sent";S.msgOpen=null;toast("Message sent.");render();break;
-    case "file": var ff=FILES[parseInt(v,10)];if(ff){signed("course-files",ff.storage_path).then(function(url){var a=document.createElement("a");a.href=withDownload(url,ff.name);a.rel="noopener";document.body.appendChild(a);a.click();a.remove();}).catch(function(e){toast("Couldn’t open that file. "+e.message);});}break;
+    case "file": var ff=FILES[parseInt(v,10)];if(ff&&/^site:/.test(ff.storage_path)){var sa=document.createElement("a");sa.href=ff.storage_path.slice(5);sa.setAttribute("download",ff.name);sa.rel="noopener";document.body.appendChild(sa);sa.click();sa.remove();break;}if(ff){signed("course-files",ff.storage_path).then(function(url){var a=document.createElement("a");a.href=withDownload(url,ff.name);a.rel="noopener";document.body.appendChild(a);a.click();a.remove();}).catch(function(e){toast("Couldn’t open that file. "+e.message);});}break;
     case "reload": bootstrap();break;
     case "retryinfo": delete S.qinfoErr[S.player.uid];render();break;
     case "retrycards": delete S.cardsErr[S.player.uid];render();break;
