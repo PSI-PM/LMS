@@ -54,6 +54,9 @@ a.pc{transition:transform .15s,border-color .15s}
 a.pc[href^="pmp/"]{background:#2a1a0e;border-color:#7a4413}
 a.pc[href^="pmp/"]:hover{border-color:#ff9a3d}
 a.pc[href^="pmp/"] .pa{background:linear-gradient(135deg,#a4490b,#ff8a2b);color:#1a0f05}
+a.pc[href^="intro/"]{background:#0e2a1d;border-color:#1f6b45}
+a.pc[href^="intro/"]:hover{border-color:#2bb673}
+a.pc[href^="intro/"] .pa{background:linear-gradient(135deg,#0b6b3d,#2bb673);color:#ffffff;font-size:22px}
 .pb{padding:14px 16px 16px}.pb b{display:block;font-size:16px}.pb span{display:block;font-size:13px;color:var(--muted);margin-top:2px;min-height:19px}
 .go{margin-top:12px;height:38px;line-height:38px;border-radius:9px;background:var(--field);text-align:center;font-size:14px;font-weight:700}
 .sr{position:absolute;left:-9999px}
@@ -295,7 +298,7 @@ function noneView(){return '<div class="panel"><h1>No programs yet</h1><p>Your a
 function errorView(){return '<div class="panel"><h1>We couldn’t load your programs</h1><p>'+esc(st.err)+'</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="ghost" id="retry">Try again</button><button class="ghost" id="out">Log out</button></div></div>';}
 function programsView(){
   var cards=st.progs.map(function(b){
-    return '<a class="pc" href="'+esc(b.slug)+'/"><div class="pa">'+esc(b.name)+'</div><div class="pb"><b>'+esc(b.name)+' Exam Prep</b><span>'+esc(b.subtitle||"")+'</span><div class="go">Open</div></div></a>';
+    return '<a class="pc" href="'+esc(b.slug)+'/"><div class="pa">'+esc(b.name)+'</div><div class="pb"><b>'+esc(b.name)+(b.slug==="intro"?' Class':' Exam Prep')+'</b><span>'+esc(b.subtitle||"")+'</span><div class="go">Open</div></div></a>';
   }).join("");
   return '<div class="programs"><h1>Your programs</h1><p class="s">Pick where you want to study today.</p><div class="pgrid">'+cards+'</div></div>';
 }
