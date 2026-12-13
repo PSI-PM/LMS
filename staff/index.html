@@ -498,6 +498,18 @@ div.pg-sess{cursor:default}div.pg-sess:hover{background:rgba(7,23,51,.85)}
 @media(max-width:860px){.st-fl,.st-fbox{display:none}.cr-mob{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0 0}.cr-mob .cr-sel{flex:1 1 220px}.cr-mob .cr-sel select{width:100%}.cr-mob+.cr-fl{margin-top:12px}}
 /* Add students */
 .as-lab{font-size:12px;letter-spacing:.16em;font-weight:800;color:#7da0cf;margin:26px 0 12px}
+.fa-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.fa-drop{margin-bottom:14px}
+.fa-up{margin-bottom:6px}
+.fa-urow+.fa-urow{margin-top:12px}
+.fa-ut{display:flex;justify-content:space-between;gap:12px;font-size:15px}
+.fa-bar{height:6px;border-radius:3px;background:rgba(122,180,255,.22);margin-top:6px;overflow:hidden}
+.fa-bar i{display:block;height:100%;background:#7ab4ff;transition:width .15s}
+.fa-ok{color:#7be0b0}.fa-bad{color:#ffb38a}
+.fa-act{text-align:right;white-space:nowrap}
+.fa-act .btn{margin-left:4px}
+.fa-tag{font-size:11px;font-weight:700;letter-spacing:.04em;border:1px solid rgba(122,180,255,.5);border-radius:10px;padding:1px 7px;margin-left:6px;color:#9cc4ff}
+.fa-hid td:first-child{opacity:.7}
 .as-drop{border:2px dashed #2f6fd6;border-radius:18px;padding:26px 22px;text-align:center;background:rgba(7,26,56,.45)}
 .as-drop.on{background:rgba(47,140,255,.18);border-color:#7ab4ff}
 .as-drop p{margin:10px 0 0;font-size:15px}
@@ -1820,7 +1832,7 @@ function crShowing(){
 function staffSide(){pdqCount();
   function it(id,l){var fromSt=S.screen==="studentreport"&&S.crFrom==="students";var on=S.screen===id||(id==="classreport"&&S.screen==="studentreport"&&!fromSt)||(id==="students"&&fromSt);return '<button class="it'+(on?' on':'')+'" data-a="nav" data-v="'+id+'"'+(on?' aria-current="page"':'')+'>'+l+'</button>';}
   var h='<div class="st-lab">REPORTS</div>'+it("classreport","Class Report");
-  if(staffAdmin())h+='<div class="st-lab">STUDENTS</div>'+it("students","Students")+it("addstudents","Add students")+it("staffadmin","Instructors & admins")+pdqNav(it("pdureq","PDU sales"));
+  if(staffAdmin())h+='<div class="st-lab">STUDENTS</div>'+it("students","Students")+it("addstudents","Add students")+it("staffadmin","Instructors & admins")+pdqNav(it("pdureq","PDU sales"))+it("fileadmin","Files");
   else h+='<div class="st-lab">STUDENTS</div>'+it("students","Students");
   h+='<div class="st-lab">MESSAGES</div>'+mgNav(it("messages","Messages"));
   if(S.screen==="classreport"||(S.screen==="studentreport"&&S.crFrom!=="students")){
@@ -2227,7 +2239,7 @@ function stStatus(s){
   if(w&&s.access_ends&&String(s.access_ends).slice(0,10)>=iso(new Date()))return {k:"wait",l:"Starts "+stShort(w),b:"w"};
   var d=stDays(s);
   if(d===null)return {k:"ok",l:"Active",b:"p"};
-  if(d<0)return {k:"exp",l:"Expired",b:"n"};
+  if(d<0)return {k:"exp",l:"Expired (PDU only)",b:"n"};
   if(d<=30)return {k:"soon",l:d===0?"Expires today":"Expires in "+d+(d===1?" day":" days"),b:"d"};
   return {k:"ok",l:"Active",b:"p"};
 }
@@ -2701,30 +2713,32 @@ function pduCertModal(){
    +(m.num?'<div class="muted" style="font-size:13px;margin-top:10px">Certificate number '+esc(m.num)+'.'+(m.cid==="intro"?"":" Keep it with your PMI® records.")+'</div>':'')+'</div></div></div>';
 }
 function pduDrawCert(c,row){
-  /* paints name, course, PDUs, number and date over the PSIPM certificate artwork (coordinates are for a 1080 x 720 sheet, drawn at 2x) */
+  /* paints name, course, hours or PDUs, date and number over the new PSIPM certificate artwork (drawn on a 1536 x 1024 sheet at 1.5x) */
   return new Promise(function(res,rej){
-    var img=new Image();img.onload=function(){res(img);};img.onerror=function(){rej(new Error("The certificate artwork couldn’t be loaded."));};img.src=pduSite("assets/pdu/certificate.jpg");
+    var img=new Image();img.onload=function(){res(img);};img.onerror=function(){rej(new Error("The certificate artwork couldn’t be loaded."));};img.src=pduSite("assets/pdu/certificate2.jpg");
   }).then(function(bg){
-    var fl=document.getElementById("cinzel");
-    if(!fl){fl=document.createElement("link");fl.id="cinzel";fl.rel="stylesheet";fl.href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&display=swap";document.head.appendChild(fl);}
-    var ld=(document.fonts&&document.fonts.load)?Promise.race([document.fonts.load("600 44px Cinzel"),new Promise(function(r){setTimeout(r,2500);})]).catch(function(){}):Promise.resolve();
+    var fl=document.getElementById("poppins");
+    if(!fl){fl=document.createElement("link");fl.id="poppins";fl.rel="stylesheet";fl.href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;700&display=swap";document.head.appendChild(fl);}
+    var ld=(document.fonts&&document.fonts.load)?Promise.race([Promise.all([document.fonts.load("700 60px Poppins"),document.fonts.load("500 20px Poppins")]),new Promise(function(r){setTimeout(r,2500);})]).catch(function(){}):Promise.resolve();
     return ld.then(function(){return bg;});
   }).then(function(bg){
-    var cv=document.createElement("canvas");cv.width=2160;cv.height=1440;var g=cv.getContext("2d");
-    g.drawImage(bg,0,0,2160,1440);g.scale(2,2);g.textAlign="center";g.textBaseline="middle";
-    function fit(t,x,y,w,size,weight,fam,col,sp){
-      var s=size;g.font=weight+" "+s+"px "+fam;if("letterSpacing" in g)g.letterSpacing=(sp||0)+"px";
-      while(g.measureText(t).width>w&&s>10){s-=1;g.font=weight+" "+s+"px "+fam;}
-      g.fillStyle=col;g.fillText(t,x,y);
+    var cv=document.createElement("canvas");cv.width=2304;cv.height=1536;var g=cv.getContext("2d");
+    g.drawImage(bg,0,0,2304,1536);g.scale(1.5,1.5);g.textAlign="center";g.textBaseline="middle";
+    var pop='Poppins,"Segoe UI",Arial,Helvetica,sans-serif';
+    function fit(t,x,y,w,size,weight,col,sp){
+      var s=size;g.font=weight+" "+s+"px "+pop;if("letterSpacing" in g)g.letterSpacing=(sp||0)+"px";
+      while(g.measureText(t).width>w&&s>12){s-=1;g.font=weight+" "+s+"px "+pop;}
+      g.fillStyle=col;g.fillText(t,x+(sp||0)/2,y);
     }
-    var nm=String(row.name||"").toUpperCase(), cinz='Cinzel,Georgia,"Times New Roman",serif', ar='Arial,Helvetica,sans-serif';
-    g.save();g.shadowColor="#38bdf8";g.shadowBlur=14;fit(nm,540,222+27,820,44,600,cinz,"#ffffff",2);g.restore();
-    fit(String(c.t||"").toUpperCase(),540,317+15,740,24,500,cinz,"#ffffff",1);
-    var line=c.line||pduNum(c.pdus)+" PDUs"+(c.split?" · "+pduSplitTxt(c.split," · ").toUpperCase():"");
-    fit(line,540,345+8,820,13,500,cinz,"#9fe3ff",2);
-    fit(String(row.number||""),395,628+10,200,17,400,ar,"#ffffff",1);
+    var nm=String(row.name||"").toUpperCase();
+    g.save();g.shadowColor="rgba(0,190,255,.85)";g.shadowBlur=26;fit(nm,768,349,1000,60,700,"#ffffff",3);g.restore();
+    fit(nm,768,349,1000,60,700,"#ffffff",3);
+    fit(String(c.t||"").toUpperCase(),768,476,1050,46,700,"#ffffff",2);
     var d=new Date(row.issued_at||Date.now());
-    fit(d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}),665,628+10,200,17,400,ar,"#ffffff",0);
+    var dt=d.toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}).toUpperCase();
+    var line=c.line||pduNum(c.pdus)+" PDUs"+(c.split?" · "+pduSplitTxt(c.split," · ").toUpperCase():"");
+    fit(String(line).toUpperCase()+"  ·  "+dt,768,506,1100,15,500,"#78e1ff",3);
+    fit(String(row.number||""),768,904,500,22,500,"#ffffff",3);
     return cv.toDataURL("image/png");
   });
 }
@@ -3170,7 +3184,7 @@ function firstTarget(id){
 function ctaWord(id){return complete(id)?(C[id].type==="path"?"Review path":"Review course"):(started(id)?(C[id].type==="path"?"Resume path":"Resume course"):(C[id].type==="path"?"Start path":"Start course"));}
 
 /* ---------- Shell ---------- */
-var SHELL=["certs","pdureq","help","home","catalog","progress","calendar","files","messages","account","classreport","studentreport","addstudents","students","staffadmin","myprofile"];
+var SHELL=["fileadmin","certs","pdureq","help","home","catalog","progress","calendar","files","messages","account","classreport","studentreport","addstudents","students","staffadmin","myprofile"];
 
 function parseISO(s){var p=s.split("-");return new Date(+p[0],+p[1]-1,+p[2]);}
 function iso(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
@@ -3464,15 +3478,11 @@ function introHome(){
 }
 function introAtt(){return !!(IH.d&&IH.d.attended_on);}
 function introCertBody(){
-  var busy=PD.certBusy==="intro", num=IH.d&&IH.d.cert_number;
-  if(!introAtt())return '<p class="muted">Unlocks after class, once your instructor marks your attendance.</p>';
-  return '<p class="muted">Certificate of completion'+(num?' · '+esc(num):'')+'</p><div class="ih-btns"><button class="btn gold" data-a="pduintro"'+(busy?' disabled':'')+'>'+(busy?"Preparing…":"Get certificate")+'</button></div>';
+  return '<p class="muted">Your certificate is added to your account after class, once your instructor records your attendance. Find it under Certificates, in “From your classes”.</p>';
 }
 function introCertRow(){
   introLoad();
-  var busy=PD.certBusy==="intro";
-  return '<div class="pdlist" style="margin-bottom:18px"><div class="card pad pdrow"><div class="thumb ih-thumb" aria-hidden="true">'+ic(IC.party,30)+'</div><div style="flex:1;min-width:200px"><div style="font-weight:700;font-size:18px">Introduction to Project Management</div><div class="muted" style="font-size:14px">Certificate of completion</div></div>'
-    +(introAtt()?'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gold sm" data-a="pduintro"'+(busy?' disabled':'')+'>'+(busy?"Preparing…":"Get certificate")+'</button></div>':'<div class="muted" style="font-size:14px;max-width:260px">Unlocks once your instructor marks your attendance.</div>')+'</div></div>';
+  return '<p class="muted" style="margin:0 0 18px">Your Introduction to Project Management certificate appears below, in “From your classes”, after your instructor records your attendance.</p>';
 }
 function introGetCert(){
   if(PD.certBusy)return;
@@ -4266,6 +4276,148 @@ function files(){
   return (BRANCH==="intro"?'<h1 style="font-size:32px">Templates &amp; Forms</h1><div class="muted">The forms and templates from class, ready to use on your own projects.</div>':'<h1 style="font-size:32px">My files</h1><div class="muted">Every downloadable file for your course, in one place. These are optional references; nothing here needs to be memorized.</div>')+'<div class="card" style="overflow:auto"><table><thead><tr><th>Name</th><th>Size</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
 
+/* ---------- Staff: Files (add files for students, no SQL or GitHub needed) ---------- */
+var FA=null, FA_MAX=50*1024*1024, FA_BLOCK=/\.(exe|bat|cmd|sh|js|html?|svg|msi|scr|com|ps1|vbs|jar)$/i, FA_NAMES={pmp:"PMP",capm:"CAPM",pdu:"PDU courses",intro:"Intro to PM"};
+function faSt(){return FA||(FA={prog:"pmp",progs:null,rows:null,irows:null,err:"",loading:false,busy:"",up:[],ask:null,ren:null,rname:"",noHide:false,group:""});}
+function faName(b){return FA_NAMES[b.slug]||b.name||b.slug;}
+function faMB(n){n=+n||0;return n<1048576?Math.max(1,Math.round(n/1024))+" KB":(n>=10485760?Math.round(n/1048576):(n/1048576).toFixed(1))+" MB";}
+function faSafe(s){return String(s).replace(/[^A-Za-z0-9._-]+/g,"_").replace(/^_+|_+$/g,"")||"file";}
+function faPretty(s){return String(s).replace(/_/g," ").replace(/\s+/g," ").trim();}
+function faBranch(){var A=faSt(),b=null;(A.progs||[]).forEach(function(x){if(x.slug===A.prog)b=x;});return b;}
+function faList(prefix){return api("POST","/storage/v1/object/list/course-files",{prefix:prefix,limit:1000,offset:0,sortBy:{column:"name",order:"asc"}}).then(function(r){return r||[];});}
+function faLoad(){
+  var A=faSt();A.loading=true;A.err="";
+  var p=A.progs?Promise.resolve():rest("branches?select=id,slug,name&order=sort_order.asc").then(function(r){A.progs=(r||[]).filter(function(b){return b.slug!=="staff";});if(A.progs.length&&!faBranch())A.prog=A.progs[0].slug;});
+  return p.then(function(){
+    var b=faBranch();if(!b)throw new Error("That program wasn’t found.");
+    if(A.prog==="intro"){
+      return faList("intro-templates").then(function(top){
+        var out=[],subs=[];
+        top.forEach(function(o){if(!o.name||o.name.charAt(0)===".")return;if(o.id===null)subs.push(o.name);else out.push({path:"intro-templates/"+o.name,name:o.name,group:"",size:o.metadata&&o.metadata.size});});
+        return Promise.all(subs.map(function(g){return faList("intro-templates/"+g).then(function(l){l.forEach(function(o){if(!o.name||o.name.charAt(0)===".")return;if(o.id!==null)out.push({path:"intro-templates/"+g+"/"+o.name,name:o.name,group:g,size:o.metadata&&o.metadata.size});});});})).then(function(){
+          out.sort(function(a,b){return (a.group||"~").localeCompare(b.group||"~")||a.name.localeCompare(b.name);});A.irows=out;});
+      });
+    }
+    var q="files?select=id,name,storage_path,size_label,sort_order,hidden&course_id=is.null&branch_id=eq."+b.id+"&order=sort_order.asc,name.asc";
+    return rest(q).catch(function(){A.noHide=true;return rest("files?select=id,name,storage_path,size_label,sort_order&course_id=is.null&branch_id=eq."+b.id+"&order=sort_order.asc,name.asc");}).then(function(r){A.rows=r||[];});
+  }).then(function(){A.loading=false;if(S.screen==="fileadmin")render();},function(e){A.loading=false;A.err=e.message||"The files couldn’t be loaded.";if(S.screen==="fileadmin")render();});
+}
+function faInit(){var A=faSt();if(!A.loading&&!A.err&&(A.prog==="intro"?!A.irows:!A.rows)){faLoad();}}
+function faPut(path,file,onp){
+  return ensureFresh().then(function(){return new Promise(function(res,rej){
+    var x=new XMLHttpRequest();x.open("POST",SB_URL+"/storage/v1/object/course-files/"+path.split("/").map(encodeURIComponent).join("/"));
+    x.setRequestHeader("apikey",SB_KEY);x.setRequestHeader("Authorization","Bearer "+SESS.access_token);x.setRequestHeader("x-upsert","true");x.setRequestHeader("Content-Type",file.type||"application/octet-stream");
+    x.upload.onprogress=function(e){if(e.lengthComputable)onp(Math.round(e.loaded/e.total*100));};
+    x.onload=function(){if(x.status>=200&&x.status<300)res();else{var m="";try{m=JSON.parse(x.responseText).message||"";}catch(e){}rej(new Error(m||("Upload failed ("+x.status+").")));}};
+    x.onerror=function(){rej(new Error("Couldn’t reach the server. Check your internet connection."));};
+    x.send(file);
+  });});
+}
+function faDelObj(path){return api("DELETE","/storage/v1/object/course-files/"+path.split("/").map(encodeURIComponent).join("/")).catch(function(e){if(e&&e.status!==404&&e.status!==400)throw e;});}
+function faAdd(list){
+  var A=faSt(),b=faBranch();if(!b||A.busy==="up")return;
+  var files=[].slice.call(list||[]);if(!files.length)return;
+  var intro=A.prog==="intro", grp=intro?faSafe(A.group||"").replace(/^file$/,""):"";
+  A.up=files.map(function(f){var bad=f.size>FA_MAX?"Over 50 MB, too large to upload.":(FA_BLOCK.test(f.name)?"That file type isn’t allowed.":(f.size===0?"The file is empty.":""));return {f:f,name:f.name,pct:0,st:bad?"err":"wait",msg:bad};});
+  A.busy="up";render();
+  var next=(A.rows||[]).reduce(function(m,r){return Math.max(m,r.sort_order||0);},0), chain=Promise.resolve(), added=0;
+  A.up.forEach(function(u){
+    chain=chain.then(function(){
+      if(u.st==="err")return;
+      u.st="up";render();
+      var path=intro?("intro-templates/"+(grp?grp+"/":"")+faSafe(u.name)):("files/"+b.slug+"/"+Date.now().toString(36)+"-"+faSafe(u.name));
+      return faPut(path,u.f,function(p){u.pct=p;var el=document.getElementById("fabar"+A.up.indexOf(u));if(el)el.style.width=p+"%";}).then(function(){
+        if(intro){u.st="done";added++;return;}
+        next+=10;
+        return api("POST","/rest/v1/files",{branch_id:b.id,name:faPretty(u.name),storage_path:path,size_label:faMB(u.f.size),sort_order:next},"return=minimal").then(function(){u.st="done";added++;},function(e){return faDelObj(path).then(function(){throw e;});});
+      }).catch(function(e){u.st="err";u.msg=e.message||"Upload failed.";});
+    }).then(function(){render();});
+  });
+  chain.then(function(){A.busy="";A.rows=null;A.irows=null;A.loading=false;if(added)toast(added===1?"File added.":added+" files added.");faLoad();});
+}
+function faSaveOrder(rows){
+  var chain=Promise.resolve();
+  rows.forEach(function(r,i){var so=(i+1)*10;if(r.sort_order!==so){r.sort_order=so;chain=chain.then(function(){return api("PATCH","/rest/v1/files?id=eq."+r.id,{sort_order:so},"return=minimal");});}});
+  return chain;
+}
+function faRow(id){var A=faSt(),f=null;(A.rows||[]).forEach(function(r){if(r.id===id)f=r;});return f;}
+function faDo(a,v){
+  var A=faSt(),f=faRow(v),fail=function(e){A.busy="";toast((e&&e.message)||"That didn’t work. Try again.");faLoad();};
+  if(a==="fatab"){if(A.busy==="up")return;A.prog=v;A.rows=null;A.irows=null;A.up=[];A.ask=null;A.ren=null;A.err="";render();return;}
+  if(a==="faren"){A.ren=v;A.rname=f?f.name:"";A.ask=null;render();var el=document.getElementById("farename");if(el){el.focus();el.select();}return;}
+  if(a==="farenno"){A.ren=null;render();return;}
+  if(a==="farensave"){var nm=String(A.rname||"").trim();if(!nm||!f){toast("Enter a name.");return;}A.busy="r";api("PATCH","/rest/v1/files?id=eq."+v,{name:nm.slice(0,200)},"return=minimal").then(function(){f.name=nm.slice(0,200);A.ren=null;A.busy="";render();toast("Renamed.");},fail);return;}
+  if(a==="fahide"&&f){A.busy="h";api("PATCH","/rest/v1/files?id=eq."+v,{hidden:!f.hidden},"return=minimal").then(function(){f.hidden=!f.hidden;A.busy="";render();toast(f.hidden?"Hidden from students.":"Visible to students.");},fail);return;}
+  if(a==="faup"||a==="fadn"){
+    var rows=A.rows||[],i=rows.indexOf(f),j=a==="faup"?i-1:i+1;if(i<0||j<0||j>=rows.length)return;
+    var t=rows[i];rows[i]=rows[j];rows[j]=t;A.busy="m";render();
+    faSaveOrder(rows).then(function(){A.busy="";render();},fail);return;
+  }
+  if(a==="fadel"){A.ask=v;A.ren=null;render();return;}
+  if(a==="fano"){A.ask=null;render();return;}
+  if(a==="fayes"&&f){
+    A.busy="d";render();
+    var p=/^site:/.test(f.storage_path)?Promise.resolve():faDelObj(f.storage_path);
+    p.then(function(){return api("DELETE","/rest/v1/files?id=eq."+v);}).then(function(){A.rows=A.rows.filter(function(r){return r.id!==v;});A.ask=null;A.busy="";render();toast("File deleted.");},fail);return;
+  }
+  if(a==="faidel"){var ir=(A.irows||[])[parseInt(v,10)];if(!ir)return;if(A.ask!=="i"+v){A.ask="i"+v;render();return;}
+    A.busy="d";render();faDelObj(ir.path).then(function(){A.irows=A.irows.filter(function(r){return r!==ir;});A.ask=null;A.busy="";render();toast("File deleted.");},fail);return;}
+}
+function fileAdminScreen(){
+  if(!staffAdmin())return '<div class="card pad">Only administrators can manage files.</div>';
+  var A=faSt(),h='<h1 style="font-size:32px;margin:0">Files</h1><p class="muted" style="margin:4px 0 18px">Add downloadable files for a program. Students see them right away, with no SQL or GitHub step.</p>';
+  faInit();
+  if(A.err&&!A.progs)return h+'<div class="card pad"><div class="note imp" role="alert">'+esc(A.err)+'</div><button class="btn out" data-a="faretry" style="margin-top:12px">Try again</button></div>';
+  if(!A.progs)return h+'<div class="card pad muted" role="status">Loading…</div>';
+  var b=faBranch(),intro=A.prog==="intro";
+  h+='<div class="fa-tabs" role="tablist">'+A.progs.map(function(x){return '<button role="tab" aria-selected="'+(x.slug===A.prog?"true":"false")+'" class="btn sm'+(x.slug===A.prog?"":" out")+'" data-a="fatab" data-v="'+esc(x.slug)+'"'+(A.busy==="up"?" disabled":"")+'>'+esc(faName(x))+'</button>';}).join("")+'</div>';
+  h+='<div class="as-drop fa-drop" data-drop="1"><p style="margin:0;font-size:18px;font-weight:700">Drag files here to add them for '+esc(b?faName(b):"")+' students</p>'
+    +'<p class="muted" style="margin:6px 0 12px">PDF, Word, Excel, PowerPoint, ZIP, images · up to 50 MB each</p>'
+    +(intro?'<div class="field" style="max-width:360px;margin:0 auto 12px;text-align:left"><label for="fagroup">Group (optional)</label><input id="fagroup" data-fa="group" maxlength="60" value="'+esc(A.group||"")+'" placeholder="e.g. Initiating — becomes a heading" autocomplete="off"></div>':'')
+    +'<label class="btn gold" for="fafile" style="display:inline-block;cursor:pointer">Choose files</label><input id="fafile" class="sr" type="file" multiple></div>';
+  if(A.up.length){
+    h+='<div class="card pad fa-up" role="status" aria-live="polite">'+A.up.map(function(u,i){
+      return '<div class="fa-urow"><div class="fa-ut"><span>'+esc(u.name)+'</span><span class="'+(u.st==="err"?"fa-bad":(u.st==="done"?"fa-ok":"muted"))+'">'+(u.st==="done"?"Added":(u.st==="err"?esc(u.msg||"Failed"):(u.st==="up"?"Uploading "+u.pct+"%":"Waiting")))+'</span></div>'
+        +(u.st==="err"?'':'<div class="fa-bar"><i id="fabar'+i+'" style="width:'+(u.st==="done"?100:u.pct)+'%"></i></div>')+'</div>';}).join("")+'</div>';
+  }
+  h+='<h2 style="font-size:20px;margin:22px 0 10px">What '+esc(b?faName(b):"")+' students see'+(intro?' in Templates &amp; Forms':' in My files')+'</h2>';
+  if(A.err)return h+'<div class="card pad"><div class="note imp" role="alert">'+esc(A.err)+'</div><button class="btn out" data-a="faretry" style="margin-top:12px">Try again</button></div>';
+  if(intro){
+    if(!A.irows)return h+'<div class="card pad muted" role="status">Loading…</div>';
+    if(!A.irows.length)return h+'<div class="card pad muted">No forms yet. Drag them in above.</div>';
+    var last=null;
+    h+='<div class="card sa-list"><table><thead><tr><th>Name</th><th>Group</th><th>Size</th><th><span class="sr">Actions</span></th></tr></thead><tbody>';
+    A.irows.forEach(function(r,i){
+      var ask=A.ask==="i"+i;
+      h+='<tr><td>'+esc(faPretty(r.name))+'</td><td>'+esc(r.group||"—")+'</td><td>'+esc(r.size?faMB(r.size):"")+'</td><td class="fa-act">'+(ask?'<span class="fa-bad">Delete this file?</span> <button class="btn sm" data-a="faidel" data-v="'+i+'">Delete</button> <button class="btn sm out" data-a="fano">Keep</button>':'<button class="btn sm out" data-a="faidel" data-v="'+i+'"'+(A.busy?" disabled":"")+'>Delete</button>')+'</td></tr>';
+    });
+    return h+'</tbody></table></div>';
+  }
+  if(!A.rows)return h+'<div class="card pad muted" role="status">Loading…</div>';
+  if(!A.rows.length)return h+'<div class="card pad muted">No files yet. Drag them in above.</div>';
+  h+='<div class="card sa-list"><table><thead><tr><th>Name</th><th>Size</th><th><span class="sr">Actions</span></th></tr></thead><tbody>';
+  A.rows.forEach(function(r,i){
+    var ren=A.ren===r.id,ask=A.ask===r.id,gh=/^site:/.test(r.storage_path||"");
+    h+='<tr'+(r.hidden?' class="fa-hid"':'')+'><td>'+(ren?'<input id="farename" data-fa="rname" maxlength="200" value="'+esc(A.rname)+'" aria-label="File name" style="width:100%;max-width:420px">':esc(r.name)+(r.hidden?' <span class="fa-tag">Hidden</span>':'')+(gh?' <span class="fa-tag">On GitHub</span>':''))+'</td><td>'+esc(r.size_label||"")+'</td><td class="fa-act">';
+    if(ren)h+='<button class="btn sm" data-a="farensave" data-v="'+r.id+'">Save</button> <button class="btn sm out" data-a="farenno">Cancel</button>';
+    else if(ask)h+='<span class="fa-bad">Delete'+(gh?' this entry (the GitHub copy stays)':' this file')+'?</span> <button class="btn sm" data-a="fayes" data-v="'+r.id+'">Delete</button> <button class="btn sm out" data-a="fano">Keep</button>';
+    else{var d=A.busy?" disabled":"";
+      h+='<button class="btn sm out" data-a="faup" data-v="'+r.id+'" aria-label="Move up"'+(i===0?" disabled":d)+'>↑</button> <button class="btn sm out" data-a="fadn" data-v="'+r.id+'" aria-label="Move down"'+(i===A.rows.length-1?" disabled":d)+'>↓</button> '
+        +'<button class="btn sm out" data-a="faren" data-v="'+r.id+'"'+d+'>Rename</button> '
+        +(A.noHide?'':'<button class="btn sm out" data-a="fahide" data-v="'+r.id+'"'+d+'>'+(r.hidden?"Show":"Hide")+'</button> ')
+        +'<button class="btn sm out" data-a="fadel" data-v="'+r.id+'"'+d+'>Delete</button>';}
+    h+='</td></tr>';
+  });
+  h+='</tbody></table></div>';
+  if(A.noHide)h+='<p class="muted" style="margin-top:10px">Hide needs the latest database update (61_files_hide.sql).</p>';
+  return h;
+}
+document.addEventListener("change",function(e){var t=e.target;if(t&&t.id==="fafile"&&S&&S.screen==="fileadmin"){var l=t.files;faAdd(l);t.value="";}});
+document.addEventListener("input",function(e){var t=e.target;if(!t||!t.getAttribute||!S||S.screen!=="fileadmin")return;var k=t.getAttribute("data-fa");if(k==="group")faSt().group=t.value;else if(k==="rname")faSt().rname=t.value;});
+document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="farename"){e.preventDefault();faDo("farensave",faSt().ren);}});
+document.addEventListener("dragover",function(e){if(S&&S.screen==="fileadmin")e.preventDefault();});
+document.addEventListener("drop",function(e){if(!S||S.screen!=="fileadmin")return;e.preventDefault();var z=e.target.closest&&e.target.closest("[data-drop]");if(z)z.classList.remove("on");if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files.length)faAdd(e.dataTransfer.files);});
+
 var INBOX=[];
 /* ---------- Messages: conversations with instructors, and announcements ----------
    Students: message any instructor or administrator (chosen from a list) and reply inside the conversation; read announcements
@@ -4538,7 +4690,7 @@ function render(){
   if(S.screen==="login")html=login();
   else if(S.screen==="boot"||S.screen==="error"||S.screen==="blocked")html=gate();
   else {
-    var map={home:home,classreport:classReportScreen,studentreport:studentReportScreen,addstudents:addStudentsScreen,students:studentsScreen,staffadmin:staffAdminScreen,myprofile:myProfileScreen,progress:progressScreen,catalog:catalog,calendar:calendar,files:files,messages:messages,help:helpScreen,certs:certsScreen,pdureq:pdqScreen,account:account,player:player};
+    var map={home:home,classreport:classReportScreen,studentreport:studentReportScreen,addstudents:addStudentsScreen,students:studentsScreen,staffadmin:staffAdminScreen,fileadmin:fileAdminScreen,myprofile:myProfileScreen,progress:progressScreen,catalog:catalog,calendar:calendar,files:files,messages:messages,help:helpScreen,certs:certsScreen,pdureq:pdqScreen,account:account,player:player};
     var body=(map[S.screen]||home)();
     var shell=SHELL.indexOf(S.screen)>=0;
     html='<div id="topwrap" class="topwrap">'+banner()+header()+'</div>'+(shell?'<div class="app">'+appSide()+'<main class="content wrap">'+body+'</main></div>':'<main class="wrap">'+body+'</main>')+(S.drawer?drawer(S.drawer):"")+pduModal()+(S.tosOk?"":tos());
@@ -4550,7 +4702,7 @@ function render(){
   if(S.scrollTop){window.scrollTo(0,0);S.scrollTop=false;}
   if(S.focusDrawer&&$("dclose")){$("dclose").focus();S.focusDrawer=false;}
 }
-function go(s){if(S.waitStart&&s!=="home"&&s!=="messages"&&s!=="help"&&s!=="account")s="home";if(S.staff&&s!=="myprofile"&&s!=="classreport"&&s!=="studentreport"&&s!=="messages"&&s!=="help"&&s!=="students"&&!((s==="addstudents"||s==="staffadmin"||s==="pdureq")&&S.me&&S.me.role==="admin"))s="classreport";S.screen=s;S.menu=false;S.drawer=null;S.scrollTop=true;render();}
+function go(s){if(S.waitStart&&s!=="home"&&s!=="messages"&&s!=="help"&&s!=="account")s="home";if(S.staff&&s!=="myprofile"&&s!=="classreport"&&s!=="studentreport"&&s!=="messages"&&s!=="help"&&s!=="students"&&!((s==="addstudents"||s==="staffadmin"||s==="pdureq"||s==="fileadmin")&&S.me&&S.me.role==="admin"))s="classreport";S.screen=s;S.menu=false;S.drawer=null;S.scrollTop=true;render();}
 function setUnit(cid,uid){S.unitMenu=false;S.player={cid:cid,uid:uid};S.playing=false;S.pt=0;S.scrollTop=true;render();}
 function step(dir){
   var p=S.player, us=C[p.cid].units, i=us.indexOf(p.uid)+dir;
@@ -4655,7 +4807,9 @@ document.addEventListener("click",function(e){
   var a=el.getAttribute("data-a"), v=el.getAttribute("data-v");
   var z=S.quiz;
   switch(a){
-    case "nav": if(window.innerWidth<=860)S.side=false;go(v);if(v==="progress")progLoad(true);if(v==="catalog")pduLoad(true);if(v==="pdureq")pdqLoad();if(v==="classreport")crLoad(true);if(v==="addstudents")asInit();if(v==="students")stInit(true);if(v==="staffadmin")saInit(true); if(v==="messages")mgOpen(); break;
+    case "fatab":case "faren":case "farenno":case "farensave":case "fahide":case "faup":case "fadn":case "fadel":case "fano":case "fayes":case "faidel":faDo(a,v);break;
+    case "faretry":faSt().err="";faLoad();render();break;
+    case "nav": if(window.innerWidth<=860)S.side=false;if(v==="fileadmin"){FA=null;}go(v);if(v==="progress")progLoad(true);if(v==="catalog")pduLoad(true);if(v==="pdureq")pdqLoad();if(v==="classreport")crLoad(true);if(v==="addstudents")asInit();if(v==="students")stInit(true);if(v==="staffadmin")saInit(true); if(v==="messages")mgOpen(); break;
     case "menu": S.menu=(S.menu===v)?null:v;render();break;
     case "side": S.side=!S.side;render();break;
     case "setview": S.view=v;S.menu=null;render();break;

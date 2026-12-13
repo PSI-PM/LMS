@@ -251,7 +251,7 @@ function route(){
     if(p.status!=="active"){st.blocked="inactive";st.screen="blocked";render();return;}
     var staff=p.role==="instructor"||p.role==="admin";
     if(!staff&&p.role!=="student"){st.blocked="staff";st.screen="blocked";render();return;}
-    if(!staff&&parseISO(p.access_ends)<today()){st.blocked="expired";st.screen="blocked";render();return;}
+    if(!staff&&parseISO(p.access_ends)<today()){st.screen="going";render();location.replace("pdu/");return;}   /* access year over: moved to the PDU program */
     /* instructors and admins belong to no program: straight to the staff dashboard (the Program filter is there) */
     if(staff){st.screen="going";render();location.replace("staff/");return;}
     /* students: the programs they are enrolled in */
