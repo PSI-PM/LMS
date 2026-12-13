@@ -2239,7 +2239,7 @@ function stStatus(s){
   if(w&&s.access_ends&&String(s.access_ends).slice(0,10)>=iso(new Date()))return {k:"wait",l:"Starts "+stShort(w),b:"w"};
   var d=stDays(s);
   if(d===null)return {k:"ok",l:"Active",b:"p"};
-  if(d<0)return {k:"exp",l:"Expired (PDU only)",b:"n"};
+  if(d<0)return {k:"exp",l:"Expired",b:"n"};
   if(d<=30)return {k:"soon",l:d===0?"Expires today":"Expires in "+d+(d===1?" day":" days"),b:"d"};
   return {k:"ok",l:"Active",b:"p"};
 }
@@ -2713,32 +2713,30 @@ function pduCertModal(){
    +(m.num?'<div class="muted" style="font-size:13px;margin-top:10px">Certificate number '+esc(m.num)+'.'+(m.cid==="intro"?"":" Keep it with your PMI® records.")+'</div>':'')+'</div></div></div>';
 }
 function pduDrawCert(c,row){
-  /* paints name, course, hours or PDUs, date and number over the new PSIPM certificate artwork (drawn on a 1536 x 1024 sheet at 1.5x) */
+  /* paints name, course, PDUs, number and date over the PSIPM certificate artwork (coordinates are for a 1080 x 720 sheet, drawn at 2x) */
   return new Promise(function(res,rej){
-    var img=new Image();img.onload=function(){res(img);};img.onerror=function(){rej(new Error("The certificate artwork couldn’t be loaded."));};img.src=pduSite("assets/pdu/certificate2.jpg");
+    var img=new Image();img.onload=function(){res(img);};img.onerror=function(){rej(new Error("The certificate artwork couldn’t be loaded."));};img.src=pduSite("assets/pdu/certificate.jpg");
   }).then(function(bg){
-    var fl=document.getElementById("poppins");
-    if(!fl){fl=document.createElement("link");fl.id="poppins";fl.rel="stylesheet";fl.href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;700&display=swap";document.head.appendChild(fl);}
-    var ld=(document.fonts&&document.fonts.load)?Promise.race([Promise.all([document.fonts.load("700 60px Poppins"),document.fonts.load("500 20px Poppins")]),new Promise(function(r){setTimeout(r,2500);})]).catch(function(){}):Promise.resolve();
+    var fl=document.getElementById("cinzel");
+    if(!fl){fl=document.createElement("link");fl.id="cinzel";fl.rel="stylesheet";fl.href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&display=swap";document.head.appendChild(fl);}
+    var ld=(document.fonts&&document.fonts.load)?Promise.race([document.fonts.load("600 44px Cinzel"),new Promise(function(r){setTimeout(r,2500);})]).catch(function(){}):Promise.resolve();
     return ld.then(function(){return bg;});
   }).then(function(bg){
-    var cv=document.createElement("canvas");cv.width=2304;cv.height=1536;var g=cv.getContext("2d");
-    g.drawImage(bg,0,0,2304,1536);g.scale(1.5,1.5);g.textAlign="center";g.textBaseline="middle";
-    var pop='Poppins,"Segoe UI",Arial,Helvetica,sans-serif';
-    function fit(t,x,y,w,size,weight,col,sp){
-      var s=size;g.font=weight+" "+s+"px "+pop;if("letterSpacing" in g)g.letterSpacing=(sp||0)+"px";
-      while(g.measureText(t).width>w&&s>12){s-=1;g.font=weight+" "+s+"px "+pop;}
-      g.fillStyle=col;g.fillText(t,x+(sp||0)/2,y);
+    var cv=document.createElement("canvas");cv.width=2160;cv.height=1440;var g=cv.getContext("2d");
+    g.drawImage(bg,0,0,2160,1440);g.scale(2,2);g.textAlign="center";g.textBaseline="middle";
+    function fit(t,x,y,w,size,weight,fam,col,sp){
+      var s=size;g.font=weight+" "+s+"px "+fam;if("letterSpacing" in g)g.letterSpacing=(sp||0)+"px";
+      while(g.measureText(t).width>w&&s>10){s-=1;g.font=weight+" "+s+"px "+fam;}
+      g.fillStyle=col;g.fillText(t,x,y);
     }
-    var nm=String(row.name||"").toUpperCase();
-    g.save();g.shadowColor="rgba(0,190,255,.85)";g.shadowBlur=26;fit(nm,768,349,1000,60,700,"#ffffff",3);g.restore();
-    fit(nm,768,349,1000,60,700,"#ffffff",3);
-    fit(String(c.t||"").toUpperCase(),768,476,1050,46,700,"#ffffff",2);
-    var d=new Date(row.issued_at||Date.now());
-    var dt=d.toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}).toUpperCase();
+    var nm=String(row.name||"").toUpperCase(), cinz='Cinzel,Georgia,"Times New Roman",serif', ar='Arial,Helvetica,sans-serif';
+    g.save();g.shadowColor="#38bdf8";g.shadowBlur=14;fit(nm,540,222+27,820,44,600,cinz,"#ffffff",2);g.restore();
+    fit(String(c.t||"").toUpperCase(),540,317+15,740,24,500,cinz,"#ffffff",1);
     var line=c.line||pduNum(c.pdus)+" PDUs"+(c.split?" · "+pduSplitTxt(c.split," · ").toUpperCase():"");
-    fit(String(line).toUpperCase()+"  ·  "+dt,768,506,1100,15,500,"#78e1ff",3);
-    fit(String(row.number||""),768,904,500,22,500,"#ffffff",3);
+    fit(line,540,345+8,820,13,500,cinz,"#9fe3ff",2);
+    fit(String(row.number||""),395,628+10,200,17,400,ar,"#ffffff",1);
+    var d=new Date(row.issued_at||Date.now());
+    fit(d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}),665,628+10,200,17,400,ar,"#ffffff",0);
     return cv.toDataURL("image/png");
   });
 }
@@ -3478,11 +3476,15 @@ function introHome(){
 }
 function introAtt(){return !!(IH.d&&IH.d.attended_on);}
 function introCertBody(){
-  return '<p class="muted">Your certificate is added to your account after class, once your instructor records your attendance. Find it under Certificates, in “From your classes”.</p>';
+  var busy=PD.certBusy==="intro", num=IH.d&&IH.d.cert_number;
+  if(!introAtt())return '<p class="muted">Unlocks after class, once your instructor marks your attendance.</p>';
+  return '<p class="muted">Certificate of completion'+(num?' · '+esc(num):'')+'</p><div class="ih-btns"><button class="btn gold" data-a="pduintro"'+(busy?' disabled':'')+'>'+(busy?"Preparing…":"Get certificate")+'</button></div>';
 }
 function introCertRow(){
   introLoad();
-  return '<p class="muted" style="margin:0 0 18px">Your Introduction to Project Management certificate appears below, in “From your classes”, after your instructor records your attendance.</p>';
+  var busy=PD.certBusy==="intro";
+  return '<div class="pdlist" style="margin-bottom:18px"><div class="card pad pdrow"><div class="thumb ih-thumb" aria-hidden="true">'+ic(IC.party,30)+'</div><div style="flex:1;min-width:200px"><div style="font-weight:700;font-size:18px">Introduction to Project Management</div><div class="muted" style="font-size:14px">Certificate of completion</div></div>'
+    +(introAtt()?'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gold sm" data-a="pduintro"'+(busy?' disabled':'')+'>'+(busy?"Preparing…":"Get certificate")+'</button></div>':'<div class="muted" style="font-size:14px;max-width:260px">Unlocks once your instructor marks your attendance.</div>')+'</div></div>';
 }
 function introGetCert(){
   if(PD.certBusy)return;
