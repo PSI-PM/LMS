@@ -509,7 +509,7 @@ div.pg-sess{cursor:default}div.pg-sess:hover{background:rgba(7,23,51,.85)}
 .fa-act{text-align:right;white-space:nowrap}
 .fa-act .btn{margin-left:4px}
 .fa-tag{font-size:11px;font-weight:700;letter-spacing:.04em;border:1px solid rgba(122,180,255,.5);border-radius:10px;padding:1px 7px;margin-left:6px;color:#9cc4ff}
-.fa-hid td:first-child{opacity:.7}
+.fa-hid td:first-child{opacity:.7}.fa-lrow.on td{background:rgba(122,180,255,.12)}
 .as-drop{border:2px dashed #2f6fd6;border-radius:18px;padding:26px 22px;text-align:center;background:rgba(7,26,56,.45)}
 .as-drop.on{background:rgba(47,140,255,.18);border-color:#7ab4ff}
 .as-drop p{margin:10px 0 0;font-size:15px}
@@ -2239,7 +2239,7 @@ function stStatus(s){
   if(w&&s.access_ends&&String(s.access_ends).slice(0,10)>=iso(new Date()))return {k:"wait",l:"Starts "+stShort(w),b:"w"};
   var d=stDays(s);
   if(d===null)return {k:"ok",l:"Active",b:"p"};
-  if(d<0)return {k:"exp",l:"Expired",b:"n"};
+  if(d<0)return {k:"exp",l:"Expired (PDU only)",b:"n"};
   if(d<=30)return {k:"soon",l:d===0?"Expires today":"Expires in "+d+(d===1?" day":" days"),b:"d"};
   return {k:"ok",l:"Active",b:"p"};
 }
@@ -2713,30 +2713,32 @@ function pduCertModal(){
    +(m.num?'<div class="muted" style="font-size:13px;margin-top:10px">Certificate number '+esc(m.num)+'.'+(m.cid==="intro"?"":" Keep it with your PMI® records.")+'</div>':'')+'</div></div></div>';
 }
 function pduDrawCert(c,row){
-  /* paints name, course, PDUs, number and date over the PSIPM certificate artwork (coordinates are for a 1080 x 720 sheet, drawn at 2x) */
+  /* paints name, course, hours or PDUs, date and number over the new PSIPM certificate artwork (drawn on a 1536 x 1024 sheet at 1.5x) */
   return new Promise(function(res,rej){
-    var img=new Image();img.onload=function(){res(img);};img.onerror=function(){rej(new Error("The certificate artwork couldn’t be loaded."));};img.src=pduSite("assets/pdu/certificate.jpg");
+    var img=new Image();img.onload=function(){res(img);};img.onerror=function(){rej(new Error("The certificate artwork couldn’t be loaded."));};img.src=pduSite("assets/pdu/certificate2.jpg");
   }).then(function(bg){
-    var fl=document.getElementById("cinzel");
-    if(!fl){fl=document.createElement("link");fl.id="cinzel";fl.rel="stylesheet";fl.href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&display=swap";document.head.appendChild(fl);}
-    var ld=(document.fonts&&document.fonts.load)?Promise.race([document.fonts.load("600 44px Cinzel"),new Promise(function(r){setTimeout(r,2500);})]).catch(function(){}):Promise.resolve();
+    var fl=document.getElementById("poppins");
+    if(!fl){fl=document.createElement("link");fl.id="poppins";fl.rel="stylesheet";fl.href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;700&display=swap";document.head.appendChild(fl);}
+    var ld=(document.fonts&&document.fonts.load)?Promise.race([Promise.all([document.fonts.load("700 60px Poppins"),document.fonts.load("500 20px Poppins")]),new Promise(function(r){setTimeout(r,2500);})]).catch(function(){}):Promise.resolve();
     return ld.then(function(){return bg;});
   }).then(function(bg){
-    var cv=document.createElement("canvas");cv.width=2160;cv.height=1440;var g=cv.getContext("2d");
-    g.drawImage(bg,0,0,2160,1440);g.scale(2,2);g.textAlign="center";g.textBaseline="middle";
-    function fit(t,x,y,w,size,weight,fam,col,sp){
-      var s=size;g.font=weight+" "+s+"px "+fam;if("letterSpacing" in g)g.letterSpacing=(sp||0)+"px";
-      while(g.measureText(t).width>w&&s>10){s-=1;g.font=weight+" "+s+"px "+fam;}
-      g.fillStyle=col;g.fillText(t,x,y);
+    var cv=document.createElement("canvas");cv.width=2304;cv.height=1536;var g=cv.getContext("2d");
+    g.drawImage(bg,0,0,2304,1536);g.scale(1.5,1.5);g.textAlign="center";g.textBaseline="middle";
+    var pop='Poppins,"Segoe UI",Arial,Helvetica,sans-serif';
+    function fit(t,x,y,w,size,weight,col,sp){
+      var s=size;g.font=weight+" "+s+"px "+pop;if("letterSpacing" in g)g.letterSpacing=(sp||0)+"px";
+      while(g.measureText(t).width>w&&s>12){s-=1;g.font=weight+" "+s+"px "+pop;}
+      g.fillStyle=col;g.fillText(t,x+(sp||0)/2,y);
     }
-    var nm=String(row.name||"").toUpperCase(), cinz='Cinzel,Georgia,"Times New Roman",serif', ar='Arial,Helvetica,sans-serif';
-    g.save();g.shadowColor="#38bdf8";g.shadowBlur=14;fit(nm,540,222+27,820,44,600,cinz,"#ffffff",2);g.restore();
-    fit(String(c.t||"").toUpperCase(),540,317+15,740,24,500,cinz,"#ffffff",1);
-    var line=c.line||pduNum(c.pdus)+" PDUs"+(c.split?" · "+pduSplitTxt(c.split," · ").toUpperCase():"");
-    fit(line,540,345+8,820,13,500,cinz,"#9fe3ff",2);
-    fit(String(row.number||""),395,628+10,200,17,400,ar,"#ffffff",1);
+    var nm=String(row.name||"").toUpperCase();
+    g.save();g.shadowColor="rgba(0,190,255,.85)";g.shadowBlur=26;fit(nm,768,349,1000,60,700,"#ffffff",3);g.restore();
+    fit(nm,768,349,1000,60,700,"#ffffff",3);
+    fit(String(c.t||"").toUpperCase(),768,476,1050,46,700,"#ffffff",2);
     var d=new Date(row.issued_at||Date.now());
-    fit(d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}),665,628+10,200,17,400,ar,"#ffffff",0);
+    var dt=d.toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}).toUpperCase();
+    var line=c.line||pduNum(c.pdus)+" PDUs"+(c.split?" · "+pduSplitTxt(c.split," · ").toUpperCase():"");
+    fit(String(line).toUpperCase()+"  ·  "+dt,768,506,1100,15,500,"#78e1ff",3);
+    fit(String(row.number||""),768,904,500,22,500,"#ffffff",3);
     return cv.toDataURL("image/png");
   });
 }
@@ -3476,15 +3478,11 @@ function introHome(){
 }
 function introAtt(){return !!(IH.d&&IH.d.attended_on);}
 function introCertBody(){
-  var busy=PD.certBusy==="intro", num=IH.d&&IH.d.cert_number;
-  if(!introAtt())return '<p class="muted">Unlocks after class, once your instructor marks your attendance.</p>';
-  return '<p class="muted">Certificate of completion'+(num?' · '+esc(num):'')+'</p><div class="ih-btns"><button class="btn gold" data-a="pduintro"'+(busy?' disabled':'')+'>'+(busy?"Preparing…":"Get certificate")+'</button></div>';
+  return '<p class="muted">Your certificate is added to your account after class, once your instructor records your attendance. Find it under Certificates, in “From your classes”.</p>';
 }
 function introCertRow(){
   introLoad();
-  var busy=PD.certBusy==="intro";
-  return '<div class="pdlist" style="margin-bottom:18px"><div class="card pad pdrow"><div class="thumb ih-thumb" aria-hidden="true">'+ic(IC.party,30)+'</div><div style="flex:1;min-width:200px"><div style="font-weight:700;font-size:18px">Introduction to Project Management</div><div class="muted" style="font-size:14px">Certificate of completion</div></div>'
-    +(introAtt()?'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gold sm" data-a="pduintro"'+(busy?' disabled':'')+'>'+(busy?"Preparing…":"Get certificate")+'</button></div>':'<div class="muted" style="font-size:14px;max-width:260px">Unlocks once your instructor marks your attendance.</div>')+'</div></div>';
+  return '<p class="muted" style="margin:0 0 18px">Your Introduction to Project Management certificate appears below, in “From your classes”, after your instructor records your attendance.</p>';
 }
 function introGetCert(){
   if(PD.certBusy)return;
@@ -4280,7 +4278,7 @@ function files(){
 
 /* ---------- Staff: Files (add files for students, no SQL or GitHub needed) ---------- */
 var FA=null, FA_MAX=50*1024*1024, FA_BLOCK=/\.(exe|bat|cmd|sh|js|html?|svg|msi|scr|com|ps1|vbs|jar)$/i, FA_NAMES={pmp:"PMP",capm:"CAPM",pdu:"PDU courses",intro:"Intro to PM"};
-function faSt(){return FA||(FA={prog:"pmp",progs:null,rows:null,irows:null,err:"",loading:false,busy:"",up:[],ask:null,ren:null,rname:"",noHide:false,group:""});}
+function faSt(){return FA||(FA={mode:"files",lrows:null,lup:{},prog:"pmp",progs:null,rows:null,irows:null,err:"",loading:false,busy:"",up:[],ask:null,ren:null,rname:"",noHide:false,group:""});}
 function faName(b){return FA_NAMES[b.slug]||b.name||b.slug;}
 function faMB(n){n=+n||0;return n<1048576?Math.max(1,Math.round(n/1024))+" KB":(n>=10485760?Math.round(n/1048576):(n/1048576).toFixed(1))+" MB";}
 function faSafe(s){return String(s).replace(/[^A-Za-z0-9._-]+/g,"_").replace(/^_+|_+$/g,"")||"file";}
@@ -4292,6 +4290,16 @@ function faLoad(){
   var p=A.progs?Promise.resolve():rest("branches?select=id,slug,name&order=sort_order.asc").then(function(r){A.progs=(r||[]).filter(function(b){return b.slug!=="staff";});if(A.progs.length&&!faBranch())A.prog=A.progs[0].slug;});
   return p.then(function(){
     var b=faBranch();if(!b)throw new Error("That program wasn’t found.");
+    if(A.mode==="lessons"){
+      return rest("courses?select=id,title,sort_order,type&branch_id=eq."+b.id+"&type=eq.course&order=sort_order.asc,title.asc").then(function(cs){
+        if(!cs.length){A.lrows=[];return;}
+        var ids=cs.map(function(c){return c.id;}).join(",");
+        return rest("units?select=id,course_id,position,title,kind,source_type,source_ref,settings&source_type=eq.pdf&course_id=in.("+ids+")&order=position.asc").then(function(us){
+          var by={};us.forEach(function(u){(by[u.course_id]=by[u.course_id]||[]).push(u);});
+          A.lrows=cs.filter(function(c){return by[c.id];}).map(function(c){return {id:c.id,title:c.title,units:by[c.id]};});
+        });
+      });
+    }
     if(A.prog==="intro"){
       return faList("intro-templates").then(function(top){
         var out=[],subs=[];
@@ -4304,11 +4312,11 @@ function faLoad(){
     return rest(q).catch(function(){A.noHide=true;return rest("files?select=id,name,storage_path,size_label,sort_order&course_id=is.null&branch_id=eq."+b.id+"&order=sort_order.asc,name.asc");}).then(function(r){A.rows=r||[];});
   }).then(function(){A.loading=false;if(S.screen==="fileadmin")render();},function(e){A.loading=false;A.err=e.message||"The files couldn’t be loaded.";if(S.screen==="fileadmin")render();});
 }
-function faInit(){var A=faSt();if(!A.loading&&!A.err&&(A.prog==="intro"?!A.irows:!A.rows)){faLoad();}}
-function faPut(path,file,onp){
+function faInit(){var A=faSt();if(!A.loading&&!A.err&&(A.mode==="lessons"?!A.lrows:(A.prog==="intro"?!A.irows:!A.rows))){faLoad();}}
+function faPut(path,file,onp,bucket,upsert){
   return ensureFresh().then(function(){return new Promise(function(res,rej){
-    var x=new XMLHttpRequest();x.open("POST",SB_URL+"/storage/v1/object/course-files/"+path.split("/").map(encodeURIComponent).join("/"));
-    x.setRequestHeader("apikey",SB_KEY);x.setRequestHeader("Authorization","Bearer "+SESS.access_token);x.setRequestHeader("x-upsert","true");x.setRequestHeader("Content-Type",file.type||"application/octet-stream");
+    var x=new XMLHttpRequest();x.open("POST",SB_URL+"/storage/v1/object/"+(bucket||"course-files")+"/"+path.split("/").map(encodeURIComponent).join("/"));
+    x.setRequestHeader("apikey",SB_KEY);x.setRequestHeader("Authorization","Bearer "+SESS.access_token);x.setRequestHeader("x-upsert",upsert===false?"false":"true");x.setRequestHeader("Content-Type",file.type||"application/octet-stream");
     x.upload.onprogress=function(e){if(e.lengthComputable)onp(Math.round(e.loaded/e.total*100));};
     x.onload=function(){if(x.status>=200&&x.status<300)res();else{var m="";try{m=JSON.parse(x.responseText).message||"";}catch(e){}rej(new Error(m||("Upload failed ("+x.status+").")));}};
     x.onerror=function(){rej(new Error("Couldn’t reach the server. Check your internet connection."));};
@@ -4345,7 +4353,8 @@ function faSaveOrder(rows){
 function faRow(id){var A=faSt(),f=null;(A.rows||[]).forEach(function(r){if(r.id===id)f=r;});return f;}
 function faDo(a,v){
   var A=faSt(),f=faRow(v),fail=function(e){A.busy="";toast((e&&e.message)||"That didn’t work. Try again.");faLoad();};
-  if(a==="fatab"){if(A.busy==="up")return;A.prog=v;A.rows=null;A.irows=null;A.up=[];A.ask=null;A.ren=null;A.err="";render();return;}
+  if(a==="famode"){if(A.busy)return;A.mode=v;A.up=[];A.lup={};A.ask=null;A.ren=null;A.err="";render();return;}
+  if(a==="fatab"){if(A.busy)return;A.prog=v;A.rows=null;A.irows=null;A.lrows=null;A.up=[];A.ask=null;A.ren=null;A.err="";render();return;}
   if(a==="faren"){A.ren=v;A.rname=f?f.name:"";A.ask=null;render();var el=document.getElementById("farename");if(el){el.focus();el.select();}return;}
   if(a==="farenno"){A.ren=null;render();return;}
   if(a==="farensave"){var nm=String(A.rname||"").trim();if(!nm||!f){toast("Enter a name.");return;}A.busy="r";api("PATCH","/rest/v1/files?id=eq."+v,{name:nm.slice(0,200)},"return=minimal").then(function(){f.name=nm.slice(0,200);A.ren=null;A.busy="";render();toast("Renamed.");},fail);return;}
@@ -4365,6 +4374,44 @@ function faDo(a,v){
   if(a==="faidel"){var ir=(A.irows||[])[parseInt(v,10)];if(!ir)return;if(A.ask!=="i"+v){A.ask="i"+v;render();return;}
     A.busy="d";render();faDelObj(ir.path).then(function(){A.irows=A.irows.filter(function(r){return r!==ir;});A.ask=null;A.busy="";render();toast("File deleted.");},fail);return;}
 }
+function faFname(u){var r=String(u.source_ref||"");return r.split("/").pop()||r;}
+function faReplace(uid,file){
+  var A=faSt(),u=null;(A.lrows||[]).forEach(function(c){c.units.forEach(function(x){if(x.id===uid)u=x;});});
+  if(!u||!file||A.busy)return;
+  var bad=file.size>FA_MAX?"Over 50 MB, too large to upload.":(!/\.pdf$/i.test(file.name)?"Lesson files must be PDFs.":(file.size===0?"The file is empty.":""));
+  if(bad){A.lup[uid]={st:"err",pct:0,msg:bad};render();return;}
+  var local=/^guides\//.test(u.source_ref||"")||!u.source_ref;
+  var path=local?("lessons/"+uid+"/"+faSafe(file.name)):u.source_ref;
+  A.busy="up";A.lup[uid]={st:"up",pct:0,msg:""};render();
+  faPut(path,file,function(p){A.lup[uid].pct=p;var el=document.getElementById("falbar"+uid);if(el)el.style.width=p+"%";},"course-media",true).then(function(){
+    if(!local||u.source_ref===path)return;
+    return api("PATCH","/rest/v1/units?id=eq."+uid,{source_ref:path},"return=minimal").then(function(){u.source_ref=path;});
+  }).then(function(){A.lup[uid]={st:"done",pct:100,msg:""};A.busy="";render();toast("New file is live for students.");},function(e){A.lup[uid]={st:"err",pct:0,msg:(e&&e.message)||"Upload failed."};A.busy="";render();});
+}
+function lessonScreenBody(b){
+  var A=faSt();
+  if(A.err)return '<div class="card pad"><div class="note imp" role="alert">'+esc(A.err)+'</div><button class="btn out" data-a="faretry" style="margin-top:12px">Try again</button></div>';
+  if(!A.lrows)return '<div class="card pad muted" role="status">Loading…</div>';
+  if(!A.lrows.length)return '<div class="card pad muted">No lesson PDFs in '+esc(faName(b))+'.</div>';
+  var h='<p class="muted" style="margin:0 0 12px">Drop a PDF on a row (or press Replace) to swap that lesson’s file. Students get the new one right away. The lesson keeps its place, title and progress.</p>';
+  A.lrows.forEach(function(c){
+    h+='<h3 style="font-size:17px;margin:18px 0 8px">'+esc(c.title)+'</h3><div class="card sa-list"><table><thead><tr><th>Lesson</th><th>Current file</th><th><span class="sr">Replace</span></th></tr></thead><tbody>';
+    c.units.forEach(function(u){
+      var up=A.lup[u.id]||null,gh=/^guides\//.test(u.source_ref||"");
+      h+='<tr data-lrow="'+esc(u.id)+'" class="fa-lrow"><td>'+esc(u.title)+(u.settings&&u.settings.reader?' <span class="fa-tag">Also reads on the page</span>':'')+'</td><td class="muted" style="word-break:break-all">'+esc(faFname(u))+(gh?' <span class="fa-tag">On GitHub</span>':'')+'</td><td class="fa-act">';
+      if(up&&up.st==="up")h+='<div class="fa-bar" style="min-width:140px"><i id="falbar'+esc(u.id)+'" style="width:'+up.pct+'%"></i></div>';
+      else{
+        if(up&&up.st==="done")h+='<span class="fa-ok">Replaced</span> ';
+        if(up&&up.st==="err")h+='<span class="fa-bad">'+esc(up.msg)+'</span> ';
+        h+='<label class="btn sm out" for="falrp-'+esc(u.id)+'" style="cursor:pointer;display:inline-block">Replace PDF</label><input id="falrp-'+esc(u.id)+'" class="sr" type="file" accept=".pdf,application/pdf" data-luid="'+esc(u.id)+'"'+(A.busy?" disabled":"")+'>';
+      }
+      h+='</td></tr>';
+    });
+    h+='</tbody></table></div>';
+  });
+  h+='<p class="muted" style="margin-top:12px">On-page reading text (the guides that open as web pages) does not change when you replace the PDF, only the PDF and its Download button do.</p>';
+  return h;
+}
 function fileAdminScreen(){
   if(!staffAdmin())return '<div class="card pad">Only administrators can manage files.</div>';
   var A=faSt(),h='<h1 style="font-size:32px;margin:0">Files</h1><p class="muted" style="margin:4px 0 18px">Add downloadable files for a program. Students see them right away, with no SQL or GitHub step.</p>';
@@ -4372,7 +4419,9 @@ function fileAdminScreen(){
   if(A.err&&!A.progs)return h+'<div class="card pad"><div class="note imp" role="alert">'+esc(A.err)+'</div><button class="btn out" data-a="faretry" style="margin-top:12px">Try again</button></div>';
   if(!A.progs)return h+'<div class="card pad muted" role="status">Loading…</div>';
   var b=faBranch(),intro=A.prog==="intro";
-  h+='<div class="fa-tabs" role="tablist">'+A.progs.map(function(x){return '<button role="tab" aria-selected="'+(x.slug===A.prog?"true":"false")+'" class="btn sm'+(x.slug===A.prog?"":" out")+'" data-a="fatab" data-v="'+esc(x.slug)+'"'+(A.busy==="up"?" disabled":"")+'>'+esc(faName(x))+'</button>';}).join("")+'</div>';
+  h+='<div class="fa-tabs" role="tablist" aria-label="What to manage"><button role="tab" aria-selected="'+(A.mode==="files")+'" class="btn sm'+(A.mode==="files"?"":" out")+'" data-a="famode" data-v="files">Student downloads</button><button role="tab" aria-selected="'+(A.mode==="lessons")+'" class="btn sm'+(A.mode==="lessons"?"":" out")+'" data-a="famode" data-v="lessons">Lesson PDFs</button></div>';
+  h+='<div class="fa-tabs" role="tablist">'+A.progs.map(function(x){return '<button role="tab" aria-selected="'+(x.slug===A.prog?"true":"false")+'" class="btn sm'+(x.slug===A.prog?"":" out")+'" data-a="fatab" data-v="'+esc(x.slug)+'"'+(A.busy?" disabled":"")+'>'+esc(faName(x))+'</button>';}).join("")+'</div>';
+  if(A.mode==="lessons")return h+lessonScreenBody(b);
   h+='<div class="as-drop fa-drop" data-drop="1"><p style="margin:0;font-size:18px;font-weight:700">Drag files here to add them for '+esc(b?faName(b):"")+' students</p>'
     +'<p class="muted" style="margin:6px 0 12px">PDF, Word, Excel, PowerPoint, ZIP, images · up to 50 MB each</p>'
     +(intro?'<div class="field" style="max-width:360px;margin:0 auto 12px;text-align:left"><label for="fagroup">Group (optional)</label><input id="fagroup" data-fa="group" maxlength="60" value="'+esc(A.group||"")+'" placeholder="e.g. Initiating — becomes a heading" autocomplete="off"></div>':'')
@@ -4414,11 +4463,11 @@ function fileAdminScreen(){
   if(A.noHide)h+='<p class="muted" style="margin-top:10px">Hide needs the latest database update (61_files_hide.sql).</p>';
   return h;
 }
-document.addEventListener("change",function(e){var t=e.target;if(t&&t.id==="fafile"&&S&&S.screen==="fileadmin"){var l=t.files;faAdd(l);t.value="";}});
+document.addEventListener("change",function(e){var t=e.target;if(t&&t.getAttribute&&t.getAttribute("data-luid")&&S&&S.screen==="fileadmin"){var lf=t.files&&t.files[0];var lu=t.getAttribute("data-luid");t.value="";if(lf)faReplace(lu,lf);return;}if(t&&t.id==="fafile"&&S&&S.screen==="fileadmin"){var l=t.files;faAdd(l);t.value="";}});
 document.addEventListener("input",function(e){var t=e.target;if(!t||!t.getAttribute||!S||S.screen!=="fileadmin")return;var k=t.getAttribute("data-fa");if(k==="group")faSt().group=t.value;else if(k==="rname")faSt().rname=t.value;});
 document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="farename"){e.preventDefault();faDo("farensave",faSt().ren);}});
 document.addEventListener("dragover",function(e){if(S&&S.screen==="fileadmin")e.preventDefault();});
-document.addEventListener("drop",function(e){if(!S||S.screen!=="fileadmin")return;e.preventDefault();var z=e.target.closest&&e.target.closest("[data-drop]");if(z)z.classList.remove("on");if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files.length)faAdd(e.dataTransfer.files);});
+document.addEventListener("drop",function(e){if(!S||S.screen!=="fileadmin")return;e.preventDefault();var z=e.target.closest&&e.target.closest("[data-drop]");if(z)z.classList.remove("on");var lr=e.target.closest&&e.target.closest("[data-lrow]");if(lr&&faSt().mode==="lessons"){if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0])faReplace(lr.getAttribute("data-lrow"),e.dataTransfer.files[0]);return;}if(faSt().mode==="lessons")return;if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files.length)faAdd(e.dataTransfer.files);});
 
 var INBOX=[];
 /* ---------- Messages: conversations with instructors, and announcements ----------
@@ -4809,7 +4858,7 @@ document.addEventListener("click",function(e){
   var a=el.getAttribute("data-a"), v=el.getAttribute("data-v");
   var z=S.quiz;
   switch(a){
-    case "fatab":case "faren":case "farenno":case "farensave":case "fahide":case "faup":case "fadn":case "fadel":case "fano":case "fayes":case "faidel":faDo(a,v);break;
+    case "famode":case "fatab":case "faren":case "farenno":case "farensave":case "fahide":case "faup":case "fadn":case "fadel":case "fano":case "fayes":case "faidel":faDo(a,v);break;
     case "faretry":faSt().err="";faLoad();render();break;
     case "nav": if(window.innerWidth<=860)S.side=false;if(v==="fileadmin"){FA=null;}go(v);if(v==="progress")progLoad(true);if(v==="catalog")pduLoad(true);if(v==="pdureq")pdqLoad();if(v==="classreport")crLoad(true);if(v==="addstudents")asInit();if(v==="students")stInit(true);if(v==="staffadmin")saInit(true); if(v==="messages")mgOpen(); break;
     case "menu": S.menu=(S.menu===v)?null:v;render();break;
