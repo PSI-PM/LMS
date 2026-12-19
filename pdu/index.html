@@ -3190,6 +3190,9 @@ function accessInfo(){
 function banner(){
   if(S.staff||S.waitStart)return "";
   var a=accessInfo();
+  /* PDU Courses never expire, so the PDU page shows no deactivation date or countdown. A student whose CAPM, PMP or
+     PMI-CPMAI year has ended (they have a course number) still sees one notice that their program access ended. */
+  if(BRANCH==="pdu"&&!(S.pduOnly&&S.me&&S.me.class_number))return "";
   if(S.pduOnly)return '<div class="abn warn" role="region" aria-label="Program access notice">'+ic('<path d="M12 3l10 18H2z"></path><path d="M12 10v5M12 18h.01"></path>',20)+'<span>Your program access ended on '+a.ends+'. PDU courses and your certificates are still here. To reopen your program, message an instructor or email info@psipm.com.</span></div>';
   if(a.days>30)return "";
   var urgent=a.days<=15;
@@ -3223,7 +3226,7 @@ var IC={
 function header(){
   var shell=SHELL.indexOf(S.screen)>=0, um="", bm="";
   if(S.menu==="user"&&S.staff){um='<div class="menu" role="menu"><div class="mi"><div style="font-weight:700">'+esc(fullName())+'</div><div class="muted" style="font-size:14px">'+(S.me&&S.me.role==="admin"?"Administrator":"Instructor")+'</div></div><button role="menuitem" data-a="nav" data-v="myprofile">My profile</button><button role="menuitem" data-a="swself">My student account</button><button role="menuitem" data-a="theme">Light or dark theme</button><button role="menuitem" data-a="signout" style="border-bottom:0">Log out</button></div>';}
-  else if(S.menu==="user"){um='<div class="menu" role="menu"><div class="mi"><div style="font-weight:700">'+esc(fullName())+'</div>'+(S.me&&S.me.class_number?'<div class="muted" style="font-size:14px">Course number '+esc(S.me.class_number)+'</div>':'')+'<div style="margin-top:10px;font-size:14px"><span class="muted">Deactivation date</span><br><strong>'+accessInfo().ends+'</strong></div><div class="muted" style="font-size:13px;margin-top:4px">Your 1 year of access counts from your class start date.</div></div>'
+  else if(S.menu==="user"){um='<div class="menu" role="menu"><div class="mi"><div style="font-weight:700">'+esc(fullName())+'</div>'+(S.me&&S.me.class_number?'<div class="muted" style="font-size:14px">Course number '+esc(S.me.class_number)+'</div>':'')+''+(BRANCH==="pdu"?'':'<div style="margin-top:10px;font-size:14px"><span class="muted">Deactivation date</span><br><strong>'+accessInfo().ends+'</strong></div><div class="muted" style="font-size:13px;margin-top:4px">Your 1 year of access counts from your class start date.</div>')+'</div>'
     +'<button role="menuitem" data-a="acct" data-v="profile">My profile</button>'
     +(S.waitStart?'':'<button role="menuitem" data-a="acct" data-v="progress">My progress</button>'
     +'<button role="menuitem" data-a="nav" data-v="files">My files</button>')
