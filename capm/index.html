@@ -2596,15 +2596,34 @@ function pduImg(p){return p?(/^assets\//.test(p)?pduSite(p):(/^https?:/.test(p)?
 function pduMeta(c){return "PDU course"+(c.pdus?" · "+pduNum(c.pdus)+" PDUs":"");}
 function pduEmpty(){return BRANCH==="pdu"?'<div class="muted">You don’t have any PDU courses yet. Open the Catalog to request one.</div>':'<div class="muted">You aren’t enrolled in any courses yet. Please contact PSIPM.</div>';}
 function pduHelpLink(){return '<a class="it help" href="mailto:info@psipm.com?subject=PDU%20courses">'+ic(IC.help)+'<span style="flex:1;text-align:left">Contact PSIPM</span></a>';}
-function pduHasAny(){for(var k in C){if(C[k].pdu)return true;}return false;}
+function pduHasAny(){for(var k in C){if(C[k].pdu&&!isBook(k))return true;}return false;}
+function pduCertCourses(){return pduCourses().filter(function(id){return !isBook(id);});}
 function certNav(it){return (BRANCH==="pdu"||BRANCH==="intro"||pduHasAny()||RECS.length)?it("certs","Certificates",IC.party):"";}
 function pduLoad(force){
   if(PD.loading||(PD.cat&&!force))return;
   PD.loading=true;PD.catErr="";
   rpc("pdu_catalog").then(function(r){PD.cat=r||[];},function(e){PD.catErr=e.message||"The catalog couldn’t be loaded.";PD.cat=PD.cat||[];}).then(function(){PD.loading=false;if(S.screen==="catalog"||(BRANCH==="intro"&&S.screen==="home"))render();});
 }
+var BK={list:null,err:"",loading:false};
+function bookLoad(force){
+  if(BK.loading||(BK.list&&!force))return;
+  BK.loading=true;BK.err="";
+  rpc("book_catalog",{p_branch:BRANCH}).then(function(r){BK.list=(r||[]).map(function(b){b.book=true;return b;});},function(e){BK.list=BK.list||[];BK.err=(e&&e.message)||"";}).then(function(){BK.loading=false;if(S.screen==="catalog")render();});
+}
+function bookIds(){var o={};(BK.list||[]).forEach(function(b){o[b.id]=1;});return o;}
+function bookCard(c){
+  var st=pduStatus(c);
+  return '<button class="cc2 pdcard" data-a="pduopen" data-v="'+esc(c.id)+'"><span class="cimg" role="img" aria-label="'+esc(c.title)+'" style="'+bookPic(c.image_path)+'"></span>'
+   +'<span class="cmeta">eBook · Digital flipbook</span><span class="ctitle">'+esc(c.title)+'</span>'+(c.description?'<span class="cdesc">'+esc(plainD(c.description))+'</span>':'')
+   +'<span class="cfoot pdfoot '+st.cls+'"><b>'+esc(pduMoney(c.price_cents))+'</b><span>'+esc(st.cls==="own"?"Open book":st.t)+'</span></span></button>';
+}
+function bookSection(){
+  if(!BK.list){bookLoad();return "";}
+  if(!BK.list.length)return "";
+  return '<section class="pdsec"><h2>Study guides</h2><div class="muted">Digital study guides you read online in the LMS. Pay by card and the book opens right away.</div><div class="cgrid">'+BK.list.map(bookCard).join("")+'</div></section>';
+}
 function pduCourses(){return Object.keys(C).filter(function(id){return C[id].pdu&&C[id].type==="course";}).sort(function(a,b){return (C[a].sort-C[b].sort)||C[a].t.localeCompare(C[b].t);});}
-function pduAfterDone(uid){var u=U[uid],c=u&&C[u.cid];if(c&&c.pdu&&cDone(c.id))toast("Course complete. Your certificate is ready under Certificates.");}
+function pduAfterDone(uid){var u=U[uid],c=u&&C[u.cid];if(c&&c.pdu&&!isBook(c.id)&&cDone(c.id))toast("Course complete. Your certificate is ready under Certificates.");}
 
 /* ---------- Catalog ---------- */
 function catalog(){
@@ -2614,12 +2633,14 @@ function catalog(){
     h+='<section class="pdsec"><h2>Your program</h2><div class="muted">Everything included with your program is already on your home screen.</div>'
      +(own.length?'<div class="cgrid">'+own.map(function(id){return card(id,"catalog");}).join("")+'</div>':'<div class="muted">No program courses yet.</div>')+'</section>';
   }
+  h+=bookSection();
   h+='<section class="pdsec"><h2>PDU courses</h2><div class="muted">Earn Professional Development Units for your PMI® certification. Pay by card and your course opens right away, or request an invoice if your company pays by purchase order.</div>';
   if(!PD.cat){h+='<div class="muted" role="status">Loading courses…</div>';pduLoad();return h+'</section>';}
   if(PD.catErr)h+='<div class="note imp" role="alert">'+esc(PD.catErr)+'</div>';
   var chips=["All"].concat(TT);
   h+='<div class="pdchips" role="group" aria-label="Filter by Talent Triangle area">'+chips.map(function(k){return '<button class="pdchip'+(PD.filter===k?' on':'')+'" data-a="pdufilter" data-v="'+esc(k)+'" aria-pressed="'+(PD.filter===k)+'">'+esc(k)+'</button>';}).join("")+'</div>';
-  var l=PD.cat.filter(function(c){return PD.filter==="All"||(c.pdu_split&&c.pdu_split[PD.filter]);});
+  var bi=bookIds();
+  var l=PD.cat.filter(function(c){return !bi[c.id]&&c.tag!=="ebook";}).filter(function(c){return PD.filter==="All"||(c.pdu_split&&c.pdu_split[PD.filter]);});
   h+=l.length?'<div class="cgrid">'+l.map(pduCard).join("")+'</div>':'<div class="muted">No courses match this filter.</div>';
   return h+'</section>';
 }
@@ -2639,24 +2660,25 @@ function pduCard(c){
 function pduModal(){
   var m=PD.modal;if(!m)return "";
   if(m.kind==="cert")return pduCertModal();
-  var c=(PD.cat||[]).filter(function(x){return x.id===m.id;})[0];if(!c)return "";
+  var c=(BK.list||[]).filter(function(x){return x.id===m.id;})[0]||(PD.cat||[]).filter(function(x){return x.id===m.id;})[0];if(!c)return "";
+  var bk=!!c.book;
   var st=pduStatus(c), img=pduImg(c.image_path), body;
   var split=TT.filter(function(k){return c.pdu_split&&c.pdu_split[k];}).map(function(k){return '<li><span>'+esc(k)+'</span><b>'+pduNum(c.pdu_split[k])+'</b></li>';}).join("");
   if(PD.ok)body='<div class="note" role="status"><strong>Request received.</strong> '+esc(PD.ok)+'</div>';
-  else if(st.cls==="own")body='<button class="btn" data-a="pduview" data-v="'+esc(c.id)+'">Go to my course</button>';
-  else if(st.cls==="req")body='<div class="note" role="status"><strong>Requested.</strong> PSIPM will email you an invoice. This course opens when the payment is received.</div>';
+  else if(st.cls==="own")body='<button class="btn" data-a="pduview" data-v="'+esc(c.id)+'">'+(bk?"Open my book":"Go to my course")+'</button>';
+  else if(st.cls==="req")body='<div class="note" role="status"><strong>Requested.</strong> PSIPM will email you an invoice. This '+(bk?"book":"course")+' opens when the payment is received.</div>';
   else if(PD.inv)body=(PD.err?'<div class="note imp" role="alert">'+esc(PD.err)+'</div>':'')
     +'<label class="pdfield">Company (optional)<input id="pdco" maxlength="120" autocomplete="organization"></label>'
     +'<button class="btn" data-a="pdureq" data-v="'+esc(c.id)+'"'+(PD.busy?' disabled':'')+'>'+(PD.busy?"Sending…":"Request an invoice · "+esc(pduMoney(c.price_cents)))+'</button>'
-    +'<div class="muted" style="font-size:14px">No payment is taken here. We email you an invoice first, and the course opens when we receive payment.</div>'
+    +'<div class="muted" style="font-size:14px">No payment is taken here. We email you an invoice first, and the '+(bk?"book":"course")+' opens when we receive payment.</div>'
     +'<button class="btn out" data-a="pduinv" data-v="0">Pay by card instead</button>';
   else body=(PD.err?'<div class="note imp" role="alert">'+esc(PD.err)+'</div>':'')
     +'<button class="btn" data-a="pdubuy" data-v="'+esc(c.id)+'"'+(PD.busy?' disabled':'')+'>'+(PD.busy?"Opening secure checkout…":"Buy now · "+esc(pduMoney(c.price_cents)))+'</button>'
-    +'<div class="muted" style="font-size:14px">Secure card payment with Stripe. Your course opens right after you pay.</div>'
+    +'<div class="muted" style="font-size:14px">Secure card payment with Stripe. Your '+(bk?"book":"course")+' opens right after you pay.</div>'
     +'<button class="btn out" data-a="pduinv" data-v="1">Request an invoice instead</button>';
   return '<div class="modal" data-a="pduclose" role="dialog" aria-modal="true" aria-label="'+esc(c.title)+'"><div class="modal-card pdmodal" data-stop="1">'
-   +(img?'<div class="pdhero" style="background:#142C42 url('+esc(img)+') center/cover no-repeat" role="img" aria-label=""></div>':'')
-   +'<div class="pdbody"><div class="eyebrow">'+esc(pduMeta(c))+' · '+esc(pduMoney(c.price_cents))+'</div><h2 style="font-size:24px;margin:2px 0 10px">'+esc(c.title)+'</h2>'
+   +(bk?'<div class="pdhero" style="'+bookPic(c.image_path)+'" role="img" aria-label=""></div>':(img?'<div class="pdhero" style="background:#142C42 url('+esc(img)+') center/cover no-repeat" role="img" aria-label=""></div>':''))
+   +'<div class="pdbody"><div class="eyebrow">'+esc(bk?"eBook · Digital flipbook":pduMeta(c))+' · '+esc(pduMoney(c.price_cents))+'</div><h2 style="font-size:24px;margin:2px 0 10px">'+esc(c.title)+'</h2>'
    +'<div class="pddesc">'+rich(c.description||"")+'</div>'
    +(split?'<h3 style="font-size:16px;margin:14px 0 6px">PDUs by Talent Triangle area</h3><ul class="pdsplit">'+split+'<li class="tot"><span>Total</span><b>'+pduNum(c.pdus)+'</b></li></ul>':'')
    +'<div style="display:flex;flex-direction:column;gap:10px;margin-top:16px">'+body+'<button class="btn out" data-a="pduclose" id="pdclose">Close</button></div></div></div></div>';
@@ -2676,11 +2698,11 @@ function recSection(){
 function certsScreen(){
   var rh=recSection(), out=certsScreen0();
   if(!rh)return out;
-  if(!pduCourses().length&&BRANCH!=="intro")return '<h1 style="font-size:30px">Certificates</h1>'+rh;
+  if(!pduCertCourses().length&&BRANCH!=="intro")return '<h1 style="font-size:30px">Certificates</h1>'+rh;
   return out.replace("</h1>","</h1>"+rh);
 }
 function certsScreen0(){
-  var l=pduCourses(), h='<h1 style="font-size:30px">Certificates</h1><div class="muted" style="margin-bottom:14px">Finish every required lesson in a PDU course to earn a certificate showing your PDUs. Practice exams and workbooks are optional.</div>';
+  var l=pduCertCourses(), h='<h1 style="font-size:30px">Certificates</h1><div class="muted" style="margin-bottom:14px">Finish every required lesson in a PDU course to earn a certificate showing your PDUs. Practice exams and workbooks are optional.</div>';
   if(BRANCH==="intro"){h='<h1 style="font-size:30px">Certificates</h1>'+introCertRow();if(!l.length)return h;h+='<div class="muted" style="margin-bottom:14px">PDU courses: finish every required lesson to earn a certificate showing your PDUs.</div>';}
   if(!l.length)return h+'<div class="card pad">'+(BRANCH==="pdu"?'You don’t have a PDU course yet. Open the Catalog to request one.':'You don’t have a PDU course yet.')+'</div>';
   return h+'<div class="pdlist">'+l.map(function(id){
@@ -2836,11 +2858,11 @@ function pduBuy(id){
 function pduPaidCheck(){
   if(!PD.paid)return;PD.paid=0;
   try{history.replaceState(null,"",location.pathname);}catch(e){}
-  var before=pduCourses().length,tries=0;toast("Payment received. Thank you! Adding your course…");
+  var before=pduCourses().length,tries=0;toast("Payment received. Thank you! Adding it to your account…");
   (function tick(){
     tries++;
     loadContent().then(function(){
-      if(pduCourses().length>before){S.screen="home";S.scrollTop=true;render();toast("Your course is ready on your Home page.");}
+      if(pduCourses().length>before){S.screen="home";S.scrollTop=true;render();toast("It’s ready on your Home page.");}
       else if(tries<8)setTimeout(tick,3000);
       else toast("Your payment went through. If the course isn’t here yet, refresh this page in a minute.");
     },function(){if(tries<8)setTimeout(tick,3000);});
@@ -2855,7 +2877,7 @@ function pduRequest(id){
   var co=$("pdco")?$("pdco").value:"";PD.busy=true;PD.err="";render();
   rpc("request_pdu",{p_course:id,p_company:co||null}).then(function(){
     PD.ok="PSIPM will email you an invoice. Your course opens as soon as the payment is received.";
-    (PD.cat||[]).forEach(function(c){if(c.id===id)c.request_status="new";});
+    (PD.cat||[]).concat(BK.list||[]).forEach(function(c){if(c.id===id)c.request_status="new";});
   },function(e){PD.err=e.message||"The request couldn’t be sent.";}).then(function(){PD.busy=false;render();});
 }
 document.addEventListener("click",function(e){
@@ -3169,7 +3191,7 @@ function firstTarget(id){
   var first=c.units.filter(function(x){return !U[x].soon;})[0]||c.units[0];
   return {cid:id,uid:first};
 }
-function ctaWord(id){return complete(id)?(C[id].type==="path"?"Review path":"Review course"):(started(id)?(C[id].type==="path"?"Resume path":"Resume course"):(C[id].type==="path"?"Start path":"Start course"));}
+function ctaWord(id){if(isBook(id))return started(id)?"Continue reading":"Open book";return complete(id)?(C[id].type==="path"?"Review path":"Review course"):(started(id)?(C[id].type==="path"?"Resume path":"Resume course"):(C[id].type==="path"?"Start path":"Start course"));}
 
 /* ---------- Shell ---------- */
 var SHELL=["certs","pdureq","help","home","catalog","progress","calendar","files","messages","account","classreport","studentreport","addstudents","students","staffadmin","myprofile"];
@@ -3325,7 +3347,11 @@ var TAGART={
  practice_activities:["linear-gradient(135deg,#102f6b,#38b6ff)",'<g fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><rect x="116" y="62" width="92" height="66" rx="8"/><path d="M140 154h76a8 8 0 0 0 8-8V84"/><path d="M142 96l15 15 29-31"/></g>']
 };
 function tagArt(id){var p=C[PATHOF[id]||id];return p&&TAGART[p.tag]?TAGART[p.tag]:null;}
-function pic(id){if(C[id]&&C[id].pdu&&C[id].img)return 'background:#142C42 url('+pduImg(C[id].img)+') center/cover no-repeat';var k=imgKey(id);if(k)return 'background:#142C42 url('+IMG[k]+') center/cover no-repeat';var t=tagArt(id);if(t)return 'background:'+t[0];var a=ART[PATHOF[id]||id];return 'background:'+(a?a[0]:'#142C42');}
+/* ---------- eBooks: a priced PDU-branch course tagged "ebook" (one embed unit = the Heyzine flipbook) ---------- */
+function isBook(id){return !!(C[id]&&C[id].tag==="ebook");}
+var BOOKBG="linear-gradient(135deg,#0a2a8a,#1d4fd8 55%,#0a1f66)";
+function bookPic(img){return img?"background:url("+pduImg(img)+") center/contain no-repeat,"+BOOKBG:"background:"+BOOKBG;}
+function pic(id){if(isBook(id))return bookPic(C[id].img);if(C[id]&&C[id].pdu&&C[id].img)return 'background:#142C42 url('+pduImg(C[id].img)+') center/cover no-repeat';var k=imgKey(id);if(k)return 'background:#142C42 url('+IMG[k]+') center/cover no-repeat';var t=tagArt(id);if(t)return 'background:'+t[0];var a=ART[PATHOF[id]||id];return 'background:'+(a?a[0]:'#142C42');}
 function picSvg(id){if(imgKey(id)||(C[id]&&C[id].pdu&&C[id].img))return '';var t=tagArt(id);if(t)return '<svg viewBox="0 0 338 224" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden="true">'+t[1]+'</svg>';var a=ART[PATHOF[id]||id];return a?'<svg viewBox="0 0 338 224" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden="true">'+a[1]+'</svg>':'';}
 function items(){
   var q=S.q.trim().toLowerCase();
@@ -3350,9 +3376,9 @@ function card(id,mode){
   var c=C[id], foot;
   if(mode==="catalog")foot='<div class="cfoot"><span>✓ On your home screen</span></div>';
   else if(started(id))foot='<div class="cfoot prog"><div class="cfill" style="width:'+pctOf(id)+'%"></div><span>'+label(id)+'</span></div>';
-  else foot='<div class="cfoot"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="var(--primary)"></circle><path d="M7 12h9M12 8l4 4-4 4" stroke="var(--onprimary)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg>Start</div>';
+  else foot='<div class="cfoot"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="var(--primary)"></circle><path d="M7 12h9M12 8l4 4-4 4" stroke="var(--onprimary)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg>'+(isBook(id)?"Read":"Start")+'</div>';
   return '<button class="cc2'+(c.type==="path"?' stack':'')+'" data-a="drawer" data-v="'+id+'"><span class="cimg" role="img" aria-label="'+esc(c.t)+'" style="'+pic(id)+'">'+picSvg(id)+'</span>'
-   +'<span class="cmeta">'+(c.type==="path"?"Learning path · "+pathCount(c):(c.pdu?pduMeta(c):"Course"))+'</span><span class="ctitle">'+esc(c.t)+'</span>'+(c.d?'<span class="cdesc">'+esc(plainD(c.d))+'</span>':'')+foot+'</button>';
+   +'<span class="cmeta">'+(c.type==="path"?"Learning path · "+pathCount(c):(isBook(id)?"eBook · Digital flipbook":(c.pdu?pduMeta(c):"Course")))+'</span><span class="ctitle">'+esc(c.t)+'</span>'+(c.d?'<span class="cdesc">'+esc(plainD(c.d))+'</span>':'')+foot+'</button>';
 }
 function gridHTML(mode){
   var l=items();
@@ -3539,7 +3565,7 @@ function rulesFor(id){
   if(c.type==="path"){
     r.push(c.tag==="study_plan"||!c.tag?"All courses in this path must be completed.":"Work through these in any order, at your own pace.");
   } else {
-    r.push(C[id].pdu?"Finish every required lesson to earn your certificate. Practice exams and workbooks are optional.":"All units must be completed.");
+    r.push(isBook(id)?"Read at your own pace. Select Complete unit when you finish.":C[id].pdu?"Finish every required lesson to earn your certificate. Practice exams and workbooks are optional.":"All units must be completed.");
     if(c.units.some(function(u){return U[u].gated;}))r.push("Pass each quiz to unlock the next one.");
   }
   return r;
@@ -3579,13 +3605,13 @@ function ddrawer(id){
   var c=C[id], p=pctOf(id), long=c.d.length>420;
   return '<div class="overlay" data-a="close"></div><aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="dh">'
    +'<div class="dhead"><button id="dclose" class="dclose" data-a="close" aria-label="Close panel">✕</button>'
-   +'<div class="dtext">'+(S.drawerBack?'<button class="dbackbtn" data-a="dback">‹ '+esc(C[S.drawerBack].t)+'</button>':'')+'<div style="font-style:italic;font-size:14px;color:#C3CFDB">'+PROG+'</div><div><span class="badge">'+(c.type==="path"?"Learning path":"Course")+'</span></div><h2 id="dh" style="font-size:22px;line-height:1.2">'+esc(c.t)+'</h2>'
+   +'<div class="dtext">'+(S.drawerBack?'<button class="dbackbtn" data-a="dback">‹ '+esc(C[S.drawerBack].t)+'</button>':'')+'<div style="font-style:italic;font-size:14px;color:#C3CFDB">'+PROG+'</div><div><span class="badge">'+(c.type==="path"?"Learning path":(isBook(id)?"eBook":"Course"))+'</span></div><h2 id="dh" style="font-size:22px;line-height:1.2">'+esc(c.t)+'</h2>'
    +'<div class="dprog"><i style="width:'+p+'%"></i><span>'+label(id)+'</span></div>'
    +'<button class="dbtn" data-a="start" data-v="'+id+'">'+ctaWord(id)+'</button></div>'
    +'<div class="dimg" role="img" aria-label="'+esc(c.t)+'" style="'+pic(id)+'">'+picSvg(id)+'</div></div>'
    +'<div class="drawer-body">'
    +'<div class="'+(long&&!S.descOpen?'clamp':'')+'" style="font-size:16px">'+rich(c.d)+'</div>'+(long?'<button class="linkbtn" data-a="desc">View '+(S.descOpen?"less":"more")+'</button>':'')
-   +'<div class="card" style="padding:0 16px 8px"><div class="tabs" style="align-items:center"><button class="on" role="tab" aria-selected="true">Content</button><span class="muted" style="margin-left:auto;font-size:14px">'+(c.type==="path"&&c.tag&&c.tag!=="study_plan"?"Work through these at your own pace":"All units must be completed")+'</span></div><div>'+contentList(id)+'</div></div>'
+   +'<div class="card" style="padding:0 16px 8px"><div class="tabs" style="align-items:center"><button class="on" role="tab" aria-selected="true">Content</button><span class="muted" style="margin-left:auto;font-size:14px">'+(isBook(id)?"Read at your own pace":(c.type==="path"&&c.tag&&c.tag!=="study_plan"?"Work through these at your own pace":"All units must be completed"))+'</span></div><div>'+contentList(id)+'</div></div>'
    +'</div></aside>';
 }
 function mdrawer(id){
