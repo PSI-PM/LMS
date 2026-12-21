@@ -2610,12 +2610,13 @@ function bookLoad(force){
   BK.loading=true;BK.err="";
   rpc("book_catalog",{p_branch:BRANCH}).then(function(r){BK.list=(r||[]).map(function(b){b.book=true;return b;});},function(e){BK.list=BK.list||[];BK.err=(e&&e.message)||"";}).then(function(){BK.loading=false;if(S.screen==="catalog")render();});
 }
+function isBundle(c){return !!(c&&c.includes&&c.includes.length);}
 function bookIds(){var o={};(BK.list||[]).forEach(function(b){o[b.id]=1;});return o;}
 function bookCard(c){
   var st=pduStatus(c);
   return '<button class="cc2 pdcard" data-a="pduopen" data-v="'+esc(c.id)+'"><span class="cimg" role="img" aria-label="'+esc(c.title)+'" style="'+bookPic(c.image_path)+'"></span>'
-   +'<span class="cmeta">eBook · Digital flipbook</span><span class="ctitle">'+esc(c.title)+'</span>'+(c.description?'<span class="cdesc">'+esc(plainD(c.description))+'</span>':'')
-   +'<span class="cfoot pdfoot '+st.cls+'"><b>'+esc(pduMoney(c.price_cents))+'</b><span>'+esc(st.cls==="own"?"Open book":st.t)+'</span></span></button>';
+   +'<span class="cmeta">'+(isBundle(c)?"eBook bundle · "+c.includes.length+" books":"eBook · Digital flipbook")+'</span><span class="ctitle">'+esc(c.title)+'</span>'+(c.description?'<span class="cdesc">'+esc(plainD(c.description))+'</span>':'')
+   +'<span class="cfoot pdfoot '+st.cls+'"><b>'+(isBundle(c)&&c.full_price_cents>c.price_cents&&st.cls!=="own"?'<s style="opacity:.6;font-weight:400;margin-right:6px">'+esc(pduMoney(c.full_price_cents))+'</s>':'')+esc(pduMoney(c.price_cents))+'</b><span>'+esc(st.cls==="own"?(isBundle(c)?"Owned":"Open book"):st.t)+'</span></span></button>';
 }
 function bookSection(){
   if(!BK.list){bookLoad();return "";}
@@ -2664,22 +2665,26 @@ function pduModal(){
   var bk=!!c.book;
   var st=pduStatus(c), img=pduImg(c.image_path), body;
   var split=TT.filter(function(k){return c.pdu_split&&c.pdu_split[k];}).map(function(k){return '<li><span>'+esc(k)+'</span><b>'+pduNum(c.pdu_split[k])+'</b></li>';}).join("");
+  var bun=isBundle(c), part=bun&&c.owned_includes&&c.owned_includes.length&&!c.owned;
   if(PD.ok)body='<div class="note" role="status"><strong>Request received.</strong> '+esc(PD.ok)+'</div>';
+  else if(bun&&st.cls==="own")body='<div class="note" role="status">Both books are on your Home page.</div><button class="btn" data-a="pduhome">Go to my Home page</button>';
+  else if(part)body='<div class="note" role="status">You already own <strong>'+esc(c.owned_includes.join(" and "))+'</strong>, so the bundle isn’t needed. Buy '+esc(c.includes.filter(function(t){return c.owned_includes.indexOf(t)<0;}).join(" and "))+' on its own in Study guides.</div>';
   else if(st.cls==="own")body='<button class="btn" data-a="pduview" data-v="'+esc(c.id)+'">'+(bk?"Open my book":"Go to my course")+'</button>';
   else if(st.cls==="req")body='<div class="note" role="status"><strong>Requested.</strong> PSIPM will email you an invoice. This '+(bk?"book":"course")+' opens when the payment is received.</div>';
   else if(PD.inv)body=(PD.err?'<div class="note imp" role="alert">'+esc(PD.err)+'</div>':'')
     +'<label class="pdfield">Company (optional)<input id="pdco" maxlength="120" autocomplete="organization"></label>'
     +'<button class="btn" data-a="pdureq" data-v="'+esc(c.id)+'"'+(PD.busy?' disabled':'')+'>'+(PD.busy?"Sending…":"Request an invoice · "+esc(pduMoney(c.price_cents)))+'</button>'
-    +'<div class="muted" style="font-size:14px">No payment is taken here. We email you an invoice first, and the '+(bk?"book":"course")+' opens when we receive payment.</div>'
+    +'<div class="muted" style="font-size:14px">No payment is taken here. We email you an invoice first, and the '+(bun?"books open":(bk?"book opens":"course opens"))+' when we receive payment.</div>'
     +'<button class="btn out" data-a="pduinv" data-v="0">Pay by card instead</button>';
   else body=(PD.err?'<div class="note imp" role="alert">'+esc(PD.err)+'</div>':'')
     +'<button class="btn" data-a="pdubuy" data-v="'+esc(c.id)+'"'+(PD.busy?' disabled':'')+'>'+(PD.busy?"Opening secure checkout…":"Buy now · "+esc(pduMoney(c.price_cents)))+'</button>'
-    +'<div class="muted" style="font-size:14px">Secure card payment with Stripe. Your '+(bk?"book":"course")+' opens right after you pay.</div>'
+    +'<div class="muted" style="font-size:14px">Secure card payment with Stripe. Your '+(bun?"books open":(bk?"book opens":"course opens"))+' right after you pay.</div>'
     +'<button class="btn out" data-a="pduinv" data-v="1">Request an invoice instead</button>';
   return '<div class="modal" data-a="pduclose" role="dialog" aria-modal="true" aria-label="'+esc(c.title)+'"><div class="modal-card pdmodal" data-stop="1">'
    +(bk?'<div class="pdhero" style="'+bookPic(c.image_path)+'" role="img" aria-label=""></div>':(img?'<div class="pdhero" style="background:#12321f url('+esc(img)+') center/cover no-repeat" role="img" aria-label=""></div>':''))
-   +'<div class="pdbody"><div class="eyebrow">'+esc(bk?"eBook · Digital flipbook":pduMeta(c))+' · '+esc(pduMoney(c.price_cents))+'</div><h2 style="font-size:24px;margin:2px 0 10px">'+esc(c.title)+'</h2>'
+   +'<div class="pdbody"><div class="eyebrow">'+esc(bk?(bun?"eBook bundle · "+c.includes.length+" books":"eBook · Digital flipbook"):pduMeta(c))+' · '+esc(pduMoney(c.price_cents))+'</div><h2 style="font-size:24px;margin:2px 0 10px">'+esc(c.title)+'</h2>'
    +'<div class="pddesc">'+rich(c.description||"")+'</div>'
+   +(bun?'<h3 style="font-size:16px;margin:14px 0 6px">Includes</h3><ul class="pdsplit">'+c.includes.map(function(t){return '<li><span>'+esc(t)+'</span><b>eBook</b></li>';}).join("")+(c.full_price_cents>c.price_cents?'<li class="tot"><span>Bought separately</span><b><s>'+esc(pduMoney(c.full_price_cents))+'</s></b></li><li class="tot"><span>Bundle price</span><b>'+esc(pduMoney(c.price_cents))+'</b></li>':'')+'</ul>':'')
    +(split?'<h3 style="font-size:16px;margin:14px 0 6px">PDUs by Talent Triangle area</h3><ul class="pdsplit">'+split+'<li class="tot"><span>Total</span><b>'+pduNum(c.pdus)+'</b></li></ul>':'')
    +'<div style="display:flex;flex-direction:column;gap:10px;margin-top:16px">'+body+'<button class="btn out" data-a="pduclose" id="pdclose">Close</button></div></div></div></div>';
 }
@@ -2895,6 +2900,7 @@ document.addEventListener("click",function(e){
   else if(a==="pdubuy")pduBuy(v);
   else if(a==="pduinv"){PD.inv=v==="1";PD.err="";render();}
   else if(a==="pdqmode"){PD.mode=v;if(v==="ord"&&!PD.o)ordLoad();render();}
+  else if(a==="pduhome"){PD.modal=null;S.screen="home";S.scrollTop=true;render();}
   else if(a==="pduview"){PD.modal=null;S.drawerBack=null;S.drawer=v;S.drawerTab="content";S.focusDrawer=true;render();}
   else if(a==="pducert")pduGetCert(v);
   else if(a==="pduintro")introGetCert();
