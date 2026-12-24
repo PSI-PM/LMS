@@ -756,6 +756,8 @@ button.st-row:hover{background:rgba(47,140,255,.12)}
 .pdtag{font-size:12px;font-weight:700;padding:3px 8px;border-radius:12px;background:var(--soft);color:var(--ink);border:1px solid var(--line)}
 .pdfoot{justify-content:space-between!important;padding:0 14px}.pdfoot b{font-size:17px}.pdfoot.own{background:var(--primary);color:var(--onprimary)}.pdfoot.req{border:1px dashed var(--line)}
 .pdmodal{width:min(580px,100%)!important;overflow:auto}.pdmodal.wide{width:min(980px,100%)!important}
+.pdfoot.two{height:auto;min-height:38px;padding:6px 14px;gap:8px}.pdfoot.two b{font-size:14.5px;line-height:1.35;text-align:left}.pdfoot.two>span{white-space:nowrap}
+.pdfmt{border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}.pdfmt h3{display:flex;justify-content:space-between;gap:12px;font-size:17px;margin:0}
 .pdhero{aspect-ratio:16/9;width:100%;flex:none}.pdbody{padding:20px 24px 24px}
 .pddesc{font-size:15.5px;line-height:1.55;}
 .pdsplit{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:8px}
@@ -805,6 +807,7 @@ button.st-row:hover{background:rgba(47,140,255,.12)}
 <body>
 <div id="app"></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="../assets/print-books.js"></script>
 <script>
 (function(){
 "use strict";
@@ -2608,20 +2611,29 @@ var BK={list:null,err:"",loading:false};
 function bookLoad(force){
   if(BK.loading||(BK.list&&!force))return;
   BK.loading=true;BK.err="";
-  rpc("book_catalog",{p_branch:BRANCH}).then(function(r){BK.list=(r||[]).map(function(b){b.book=true;return b;});},function(e){BK.list=BK.list||[];BK.err=(e&&e.message)||"";}).then(function(){BK.loading=false;if(S.screen==="catalog")render();});
+  rpc("book_catalog",{p_branch:BRANCH}).then(function(r){BK.list=(r||[]).map(function(b){b.book=true;var p=bookPrint(b);if(p){b.title=p.title||b.title;b.description=p.description||b.description;b.image_path=p.image||b.image_path;}return b;});},function(e){BK.list=BK.list||[];BK.err=(e&&e.message)||"";}).then(function(){BK.loading=false;if(S.screen==="catalog")render();});
 }
 function isBundle(c){return !!(c&&c.includes&&c.includes.length);}
 function bookIds(){var o={};(BK.list||[]).forEach(function(b){o[b.id]=1;});return o;}
+/* printed copy of a book, from ../assets/print-books.js; null when there isn't one */
+function bookPrint(c){var p=c&&c.book&&window.PRINT_BOOKS&&window.PRINT_BOOKS[c.id];return p&&p.price&&/^https:\/\//.test(p.url||"")?p:null;}
+function bookPrintBox(c){
+  var p=bookPrint(c),bun=isBundle(c);if(!p)return "";
+  return '<section class="pdfmt"><h3><span>'+(bun?"Both printed copies":"Printed copy")+'</span><span>'+esc(p.price)+'</span></h3>'
+   +'<div style="font-size:15px">Full color and coil bound, printed on demand and shipped to you.</div>'
+   +'<a class="btn" href="'+esc(p.url)+'" target="_blank" rel="noopener">Order '+(bun?"both printed copies":"the printed copy")+' · '+esc(p.price)+' <span aria-hidden="true">↗</span></a>'
+   +'<div class="muted" style="font-size:14px">Checkout opens in a new tab with our print partner, Lulu. Shipping and sales tax are added there. '+(bun?"Printed copies don’t include the eBooks.":"The printed copy doesn’t include the eBook.")+'</div></section>';
+}
 function bookCard(c){
-  var st=pduStatus(c);
+  var st=pduStatus(c), pr=bookPrint(c);
   return '<button class="cc2 pdcard" data-a="pduopen" data-v="'+esc(c.id)+'"><span class="cimg" role="img" aria-label="'+esc(c.title)+'" style="'+bookPic(c.image_path)+'"></span>'
-   +'<span class="cmeta">'+(isBundle(c)?"eBook bundle · "+c.includes.length+" books":"eBook · Digital flipbook")+'</span><span class="ctitle">'+esc(c.title)+'</span>'+(c.description?'<span class="cdesc">'+esc(plainD(c.description))+'</span>':'')
-   +'<span class="cfoot pdfoot '+st.cls+'"><b>'+(isBundle(c)&&c.full_price_cents>c.price_cents&&st.cls!=="own"?'<s style="opacity:.6;font-weight:400;margin-right:6px">'+esc(pduMoney(c.full_price_cents))+'</s>':'')+esc(pduMoney(c.price_cents))+'</b><span>'+esc(st.cls==="own"?(isBundle(c)?"Owned":"Open book"):st.t)+'</span></span></button>';
+   +'<span class="cmeta">'+(pr?(isBundle(c)?"Bundle · eBook or print":"eBook or printed copy"):(isBundle(c)?"eBook bundle · "+c.includes.length+" books":"eBook · Digital flipbook"))+'</span><span class="ctitle">'+esc(c.title)+'</span>'+(c.description?'<span class="cdesc">'+esc(plainD(c.description))+'</span>':'')
+   +'<span class="cfoot pdfoot '+st.cls+(pr?' two':'')+'"><b>'+(pr?(isBundle(c)?'eBooks ':'eBook '):'')+(!pr&&isBundle(c)&&c.full_price_cents>c.price_cents&&st.cls!=="own"?'<s style="opacity:.6;font-weight:400;margin-right:6px">'+esc(pduMoney(c.full_price_cents))+'</s>':'')+esc(pduMoney(c.price_cents))+(pr?'<br>Print '+esc(pr.price):'')+'</b><span>'+esc(st.cls==="own"?(isBundle(c)?"Owned":"Open book"):st.t)+'</span></span></button>';
 }
 function bookSection(){
   if(!BK.list){bookLoad();return "";}
   if(!BK.list.length)return "";
-  return '<section class="pdsec"><h2>Study guides</h2><div class="muted">Digital study guides you read online in the LMS. Pay by card and the book opens right away.</div><div class="cgrid">'+BK.list.map(bookCard).join("")+'</div></section>';
+  return '<section class="pdsec"><h2>Study guides</h2><div class="muted">Buy the eBook to read it online here right away'+(BK.list.some(bookPrint)?', or order a printed copy shipped to you':'')+'.</div><div class="cgrid">'+BK.list.map(bookCard).join("")+'</div></section>';
 }
 function pduCourses(){return Object.keys(C).filter(function(id){return C[id].pdu&&C[id].type==="course";}).sort(function(a,b){return (C[a].sort-C[b].sort)||C[a].t.localeCompare(C[b].t);});}
 function pduAfterDone(uid){var u=U[uid],c=u&&C[u.cid];if(c&&c.pdu&&!isBook(c.id)&&cDone(c.id))toast("Course complete. Your certificate is ready under Certificates.");}
@@ -2668,7 +2680,7 @@ function pduModal(){
   var bun=isBundle(c), part=bun&&c.owned_includes&&c.owned_includes.length&&!c.owned;
   if(PD.ok)body='<div class="note" role="status"><strong>Request received.</strong> '+esc(PD.ok)+'</div>';
   else if(bun&&st.cls==="own")body='<div class="note" role="status">Both books are on your Home page.</div><button class="btn" data-a="pduhome">Go to my Home page</button>';
-  else if(part)body='<div class="note" role="status">You already own <strong>'+esc(c.owned_includes.join(" and "))+'</strong>, so the bundle isn’t needed. Buy '+esc(c.includes.filter(function(t){return c.owned_includes.indexOf(t)<0;}).join(" and "))+' on its own in Study guides.</div>';
+  else if(part)body='<div class="note" role="status">You already own <strong>'+esc(c.owned_includes.join(" and "))+'</strong>, so the eBook bundle isn’t needed. Buy '+esc(c.includes.filter(function(t){return c.owned_includes.indexOf(t)<0;}).join(" and "))+' on its own in Study guides.</div>';
   else if(st.cls==="own")body='<button class="btn" data-a="pduview" data-v="'+esc(c.id)+'">'+(bk?"Open my book":"Go to my course")+'</button>';
   else if(st.cls==="req")body='<div class="note" role="status"><strong>Requested.</strong> PSIPM will email you an invoice. This '+(bk?"book":"course")+' opens when the payment is received.</div>';
   else if(PD.inv)body=(PD.err?'<div class="note imp" role="alert">'+esc(PD.err)+'</div>':'')
@@ -2680,11 +2692,13 @@ function pduModal(){
     +'<button class="btn" data-a="pdubuy" data-v="'+esc(c.id)+'"'+(PD.busy?' disabled':'')+'>'+(PD.busy?"Opening secure checkout…":"Buy now · "+esc(pduMoney(c.price_cents)))+'</button>'
     +'<div class="muted" style="font-size:14px">Secure card payment with Stripe. Your '+(bun?"books open":(bk?"book opens":"course opens"))+' right after you pay.</div>'
     +'<button class="btn out" data-a="pduinv" data-v="1">Request an invoice instead</button>';
+  var pr=bookPrint(c);
+  if(pr&&!PD.ok&&!PD.inv)body='<section class="pdfmt"><h3><span>'+(bun?"Both eBooks":"eBook")+'</span><span>'+(st.cls==="own"?"You own "+(bun?"these":"this"):esc(pduMoney(c.price_cents)))+'</span></h3>'+body+'</section>'+bookPrintBox(c);
   return '<div class="modal" data-a="pduclose" role="dialog" aria-modal="true" aria-label="'+esc(c.title)+'"><div class="modal-card pdmodal" data-stop="1">'
    +(bk?'<div class="pdhero" style="'+bookPic(c.image_path)+'" role="img" aria-label=""></div>':(img?'<div class="pdhero" style="background:#12321f url('+esc(img)+') center/cover no-repeat" role="img" aria-label=""></div>':''))
-   +'<div class="pdbody"><div class="eyebrow">'+esc(bk?(bun?"eBook bundle · "+c.includes.length+" books":"eBook · Digital flipbook"):pduMeta(c))+' · '+esc(pduMoney(c.price_cents))+'</div><h2 style="font-size:24px;margin:2px 0 10px">'+esc(c.title)+'</h2>'
+   +'<div class="pdbody"><div class="eyebrow">'+esc(pr?(bun?"Bundle · "+c.includes.length+" books · eBook or print":"eBook or printed copy"):(bk?(bun?"eBook bundle · "+c.includes.length+" books":"eBook · Digital flipbook"):pduMeta(c))+' · '+pduMoney(c.price_cents))+'</div><h2 style="font-size:24px;margin:2px 0 10px">'+esc(c.title)+'</h2>'
    +'<div class="pddesc">'+rich(c.description||"")+'</div>'
-   +(bun?'<h3 style="font-size:16px;margin:14px 0 6px">Includes</h3><ul class="pdsplit">'+c.includes.map(function(t){return '<li><span>'+esc(t)+'</span><b>eBook</b></li>';}).join("")+(c.full_price_cents>c.price_cents?'<li class="tot"><span>Bought separately</span><b><s>'+esc(pduMoney(c.full_price_cents))+'</s></b></li><li class="tot"><span>Bundle price</span><b>'+esc(pduMoney(c.price_cents))+'</b></li>':'')+'</ul>':'')
+   +(bun?'<h3 style="font-size:16px;margin:14px 0 6px">Includes</h3><ul class="pdsplit">'+c.includes.map(function(t){return '<li><span>'+esc(t)+'</span><b>'+(pr?"eBook or print":"eBook")+'</b></li>';}).join("")+(c.full_price_cents>c.price_cents?'<li class="tot"><span>'+(pr?"eBooks bought separately":"Bought separately")+'</span><b><s>'+esc(pduMoney(c.full_price_cents))+'</s></b></li><li class="tot"><span>'+(pr?"eBook bundle price":"Bundle price")+'</span><b>'+esc(pduMoney(c.price_cents))+'</b></li>':'')+'</ul>':'')
    +(split?'<h3 style="font-size:16px;margin:14px 0 6px">PDUs by Talent Triangle area</h3><ul class="pdsplit">'+split+'<li class="tot"><span>Total</span><b>'+pduNum(c.pdus)+'</b></li></ul>':'')
    +'<div style="display:flex;flex-direction:column;gap:10px;margin-top:16px">'+body+'<button class="btn out" data-a="pduclose" id="pdclose">Close</button></div></div></div></div>';
 }
