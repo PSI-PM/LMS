@@ -1336,6 +1336,8 @@ function pgModal(){
            +(q.why?'<div class="pg-why">'+esc(q.why)+'</div>':'')
            +'<div class="pg-mf"><small>'+(t?'Task '+esc(t.code)+' · '+esc(t.title):'')+'</small>'+(t&&t.course_id?'<button class="pg-go" data-a="progstudy" data-v="'+esc(t.course_id)+'">Study →</button>':'')+'</div></div>';
        }).join("");
+    } else if(x.review==="in_unit"){
+      list='<div class="pg-note2">To see each question and its explanation, open this quiz or exam again. Your latest attempt is kept there.</div>';
     } else {
       list='<div class="pg-note2">Answers to practice exam questions aren’t shown, so the exam stays a fair test. Use the domain scores above to choose what to study next.</div>';
     }
